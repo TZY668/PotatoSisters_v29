@@ -175,6 +175,9 @@ func enemy_hurt(hurt: float, is_critical: bool = false) -> void:
 		final_damage *= 0.35
 	if stagger>0: final_damage*=1.25
 	hp -= final_damage
+	var arena=get_tree().current_scene
+	if arena!=null and "arts" in arena:
+		arena.arts.impact(global_position,is_critical or hp<=0,is_boss and hp<=0)
 	if elite:
 		queue_redraw()
 	if is_boss and not enraged and hp>0 and hp<=full_health*0.5:

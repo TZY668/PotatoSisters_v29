@@ -14,12 +14,13 @@ func _ready() -> void:
 	var art:=sky.landscape(true)
 	sky.border_scene(8)
 	var bg:=TextureRect.new()
-	bg.texture=ImageTexture.create_from_image(art)
+	bg.texture=load("res://art/xian.png") if Main.job==5 else ImageTexture.create_from_image(art)
+	bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	bg.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	bg.size=root.size
 	root.add_child(bg)
 	var shade:=ColorRect.new()
-	shade.color=Color("#0f1027c9")
+	shade.color=Color("#07142680") if Main.job==5 else Color("#0f1027c9")
 	shade.size=root.size
 	root.add_child(shade)
 	for x in [354,1170]:
@@ -29,11 +30,11 @@ func _ready() -> void:
 			stripe.position=Vector2(x+i*50,389)
 			stripe.size=Vector2(46,4)
 			root.add_child(stripe)
-	UI.words(root,"第一章    ◆    初幕",Rect2(560,344,800,86),40,UI.SEA,true)
-	title=UI.words(root,"天外来客",Rect2(160,432,1600,181),131,UI.HONEY,true)
+	UI.words(root,"仙 传    ◆    初 幕" if Main.job==5 else "第一章    ◆    初幕",Rect2(560,344,800,86),40,UI.SEA,true)
+	title=UI.words(root,"借月还山" if Main.job==5 else "天外来客",Rect2(160,432,1600,181),131,UI.HONEY,true)
 	title.add_theme_constant_override("outline_size",15)
 	title.add_theme_color_override("font_outline_color",Color("#351c43"))
-	UI.words(root,"界桥西岸     /     守住桥头，护送第一批伤员。",Rect2(225,665,1470,72),32,UI.TEXT,true)
+	UI.words(root,"剑名照夜     /     满剑意按 E，万剑归宗。" if Main.job==5 else "界桥西岸     /     守住桥头，护送第一批伤员。",Rect2(225,665,1470,72),32,UI.TEXT,true)
 	UI.words(root,"空格或点击继续",Rect2(666,944,588,56),23,UI.SOFT,true)
 func _process(dt:float) -> void:
 	elapsed+=dt

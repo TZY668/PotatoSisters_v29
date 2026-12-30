@@ -1,3 +1,11 @@
 .import/
 .godot/
 export/
+# Local exports and shortcuts
+*.exe
+*.pck
+*.lnk
+*.apk
+*.aab
+*.keystore
+*.jks

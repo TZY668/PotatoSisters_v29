@@ -3,6 +3,7 @@ signal accepted(note:String)
 const GRADES=["精良","稀有","史诗","传说"]
 const TINT=["79e9ad","73caff","cba2ff","ffd26d"]
 const DATA={
+	"jade":["太白剑穗","仙专属","飞剑第三击主目标伤害 +15%",4],
 	"storm":["导雷铜环","巡雷师专属","两段连锁各增加 6% 基础伤害",2],
 	"orbit":["彗尾星砂","星术师专属","星杖爆炸半径 +24",3],
 	"pace":["云绒短靴","闪避","闪避冷却缩短 0.2 秒",2],
@@ -59,7 +60,7 @@ func text_at(parent:Control,value:String,y:int,sz:int,col:Color) -> Label:
 	return l
 
 func build_options() -> Array:
-	var kit:String=["wind","moon","pierce","orbit","storm"][Main.job]
+	var kit:String=["wind","moon","pierce","orbit","storm","jade"][Main.job]
 	var pool:=["edge","wide","life","power","pace","rush","salve","coil","drift","shield","rescue","ignite","frost","tempo","luck23"]
 	if Main.skill_level()<5: pool.append("mastery")
 	if not Main.foresight(): pool.append("sight")
@@ -93,7 +94,7 @@ func build_options() -> Array:
 		var desc:String=DATA[key][2]
 		if key=="mastery":
 			var lv:=maxi(Main.skill_level(),1)
-			desc="%s %d → %d    威力 %d%% → %d%%\n冷却 %.2f → %.2f 秒"%[["箭宽","半径","弹束","半径","半径"][Main.job],Main.skill_stat(lv),Main.skill_stat(lv+1),100+20*(lv-1),100+20*lv,Main.skill_cd(lv),Main.skill_cd(lv+1)]
+			desc="%s %d → %d    威力 %d%% → %d%%\n冷却 %.2f → %.2f 秒"%[["箭宽","半径","弹束","半径","半径","剑宽"][Main.job],Main.skill_stat(lv),Main.skill_stat(lv+1),100+20*(lv-1),100+20*lv,Main.skill_cd(lv),Main.skill_cd(lv+1)]
 		if key=="life":
 			amount*=3
 		if key in ["life","power","edge"]:
@@ -154,6 +155,10 @@ func _ready() -> void:
 			icon.region=Rect2(3*64+32,16,32,32)
 			art.texture=icon
 			art.scale=Vector2(4.5,4.5)
+			if Main.job==5:
+				art.texture=preload("res://ui/ink.gd").texture("jade")
+				art.scale=Vector2(7,7)
+				art.position=Vector2(133,143)
 			text_at(b,"%s  Lv.%d → %d"%[Main.ACTIVE_NAMES[Main.job],lv,lv+1],269,32,Color("#fff5de"))
 			text_at(b,entry.desc,329,21,tint)
 		else:

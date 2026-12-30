@@ -17,7 +17,7 @@ func angle(i:int) -> float:
 	return -0.6+1.2*i/(stat-1)
 func covers(v:Vector2) -> bool:
 	match job:
-		0: return v.x>=0 and v.x<=radius and absf(v.y)<=stat*0.5
+		0,5: return v.x>=0 and v.x<=radius and absf(v.y)<=stat*0.5
 		1,4: return v.length()<=radius
 		3: return v.distance_to(Vector2(radius,0))<=stat
 		2:
@@ -27,6 +27,17 @@ func covers(v:Vector2) -> bool:
 	return false
 func _draw() -> void:
 	var t:=clampf((age-0.085)/0.425,0,1)
+	if job==5:
+		var c:=Color("#7fffe5")
+		var f:=1.0-t
+		for signum in [-1,1]:
+			draw_line(Vector2(0,signum*stat*0.45*f),Vector2(radius,0),Color(c,f),6)
+		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(230,-stat*0.5*f),Vector2(radius,0),Vector2(230,stat*0.5*f)]),Color(c,0.4*f))
+		draw_line(Vector2.ZERO,Vector2(radius,0),Color(Color.WHITE,f),22*f+1)
+		for i in range(7):
+			var a:=Vector2(120+i*162+t*270,(-1 if i%2 else 1)*stat*0.32*f)
+			draw_line(a-Vector2(85,0),a,Color("#ffdf81")*Color(1,1,1,f),6)
+		return
 	if job==4:
 		var ring:=PackedVector2Array()
 		for i in range(49):

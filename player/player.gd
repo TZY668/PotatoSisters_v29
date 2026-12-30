@@ -26,7 +26,7 @@ func _ready():
 	if Main.pending_save.is_empty():
 		max_hp += int(Main.get_difficulty_config().hp_bonus)
 		now_hp = max_hp
-		max_hp += int([0,6,1,1,2][Main.job]) + 2*int(Main.talents[1])
+		max_hp += int([0,6,1,1,2,1][Main.job]) + 2*int(Main.talents[1])
 		now_hp = max_hp
 		basic_hurt += int(Main.talents[0])
 		if Main.job==0:
@@ -43,7 +43,7 @@ func _ready():
 	_setup_pet_visual()
 
 func init_attr():
-	speed = [515,505,485,475,490][Main.job]
+	speed = [515,505,485,475,490,510][Main.job]
 	now_hp = 9
 	max_hp = 9
 	max_exp = 5
@@ -150,7 +150,7 @@ func _process(delta):
 		var real_step:float=delta/Engine.time_scale if Main.tarot.has(0) and Engine.time_scale<1 else delta
 		var step := minf(dash_left,real_step)
 		dash_left -= step
-		velocity = dash_dir*float([1850,1250,1550,1680,1620][Main.job])*step/maxf(delta,0.00001)
+		velocity = dash_dir*float([1850,1250,1550,1680,1620,1990][Main.job])*step/maxf(delta,0.00001)
 		move_and_slide()
 		trace_clock -= real_step
 		if trace_clock<=0:
@@ -263,6 +263,8 @@ func take_enemy_hit(damage: int = 1) -> void:
 	if dash_left>0 and not is_dead:
 		if not perfect:
 			perfect=true
+			get_parent().arts.crest(global_position)
+			get_parent().arts.kick(4.0)
 			get_parent().expedition.charge(22)
 			dash_cooldown=maxf(0,dash_cooldown-0.65)
 			arc_cd=maxf(0,arc_cd-1)
@@ -286,6 +288,7 @@ func take_enemy_hit(damage: int = 1) -> void:
 	if Main.debug_god or is_dead or grace_time > 0:
 		return
 	grace_time = float(Main.get_difficulty_config().grace)
+	get_parent().arts.kick(7.0)
 	get_parent().expedition.hurt()
 	now_hp -= damage
 	if has_node("/root/SoundManager"):
@@ -303,11 +306,11 @@ var combo_time := 0.0
 var combo_best := 0
 
 var resets_used:=0
-const DASH_NAMES=["掠风步","破阵步","翻滚","星移步","踏电步"]
+const DASH_NAMES=["掠风步","破阵步","翻滚","星移步","踏电步","踏云步"]
 func reset_limit() -> int:
 	return 1+Main.equipped_power(7)
 func dash_period() -> float:
-	var base:float=[2.6,2.8,2.35,2.8,3.2][Main.job]
+	var base:float=[2.6,2.8,2.35,2.8,3.2,2.65][Main.job]
 	var cut:float=0.15*Main.equipped_power(6)
 	if Main.deck.has(3) and Main.deck.has(4):
 		cut+=0.45
@@ -319,6 +322,7 @@ func start_dash(direction: Vector2) -> void:
 	if dash_cooldown>0 or dash_left>0 or is_dead or get_tree().paused:
 		return
 	dash_dir = direction.normalized() if direction!=Vector2.ZERO else Vector2.LEFT if playerAni.flip_h else Vector2.RIGHT
+	get_parent().arts.dash()
 	perfect=false
 	dash_left = 0.18
 	dash_cooldown = dash_period()
@@ -331,7 +335,7 @@ func trail() -> void:
 	after.texture = playerAni.sprite_frames.get_frame_texture("default",playerAni.frame)
 	after.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	after.flip_h = playerAni.flip_h
-	after.modulate = Color("#69ffe78a")
+	after.modulate = Color(get_parent().arts.PALETTE[Main.job],0.55)
 	var best:=Main.stat("trial22_"+str(Main.spirit_id()))
 	if best>=5:
 		after.modulate=Color(Color(Main.STINT[Main.spirit_id()]),0.52)
@@ -372,6 +376,7 @@ func burst() -> void:
 			break
 
 func count_kill() -> void:
+	if Main.job==5: get_parent().arts.charge(6.0)
 	get_parent().expedition.charge(7+2*Main.relic("coil")+(2 if Main.tarot.has(17) and Main.tarot.has(21) else 0))
 	combo += 1
 	combo_best = maxi(combo_best,combo)
@@ -389,15 +394,16 @@ func cast_arc(direction: Vector2) -> void:
 	if not Main.active_ready() or is_dead or arc_cd>0.0 or get_tree().paused:
 		return
 	var axis:=direction.normalized() if not direction.is_zero_approx() else Vector2.LEFT if playerAni.flip_h else Vector2.RIGHT
-	var radius:float=float([1320,380,770,630,360][Main.job])+35.0*Main.relic("wide")
+	var radius:float=float([1320,380,770,630,360,1390][Main.job])+35.0*Main.relic("wide")
 	if Main.job==4: dash_cooldown=0.0
 	if Main.job in [1,4]: radius=Main.skill_stat(Main.skill_level())
 	aim=axis
-	cast_job=3 if Main.job==4 else Main.job
+	cast_job=3 if Main.job==4 else 1 if Main.job==5 else Main.job
 	hands.texture=POSES[cast_job]
 	motion=0.51
 	pose(0)
 	arc_cd=arc_period()
+	get_parent().arts.release_skill()
 	var arc:=preload("res://player/arc.gd").new()
 	arc.radius=minf(radius,direction.length()) if Main.job==3 else radius
 	arc.rotation=axis.angle()
@@ -416,11 +422,11 @@ func cast_arc(direction: Vector2) -> void:
 			if kind=="hostile_shots":
 				unit.queue_free()
 			else:
-				unit.enemy_hurt((float([11,7,8,10,7][Main.job])+Main.relic("edge"))*pow(1.35,weapon_level-1)*(1+0.2*(Main.skill_level()-1)))
+				unit.enemy_hurt((float([11,7,8,10,7,13][Main.job])+Main.relic("edge"))*pow(1.35,weapon_level-1)*(1+0.2*(Main.skill_level()-1)))
 				if get_tree().paused:
 					return
 
-const POSES=[preload("res://art/pose0.png"),preload("res://art/pose1.png"),preload("res://art/pose2.png"),preload("res://art/pose3.png"),preload("res://art/pose3.png")]
+const POSES=[preload("res://art/pose0.png"),preload("res://art/pose1.png"),preload("res://art/pose2.png"),preload("res://art/pose3.png"),preload("res://art/pose3.png"),preload("res://art/pose1.png")]
 var hands:=Sprite2D.new()
 var motion:=0.0
 var aim:=Vector2.RIGHT

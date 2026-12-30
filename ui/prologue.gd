@@ -42,8 +42,10 @@ func passage() -> Array:
 		1: return [[0,"桥上的风把灯吹灭了。","哨兵，你那边怎么还有一盏？"],[1,"一个小姑娘把饭盒掏空了，凿了四个孔。","她说，给最后一辆车留点光。"],[3,road[0],road[1]]]
 		2: return [[1,"炮长，别往亮处打。","它们把两座城的灯火，原样抄到了天上。"],[0,"我看见了。河上有两座桥。","可天上的那座，少了一盏会走的小灯。"],[3,["矿井的水面","草尖的露水","峡谷的冰壁","林间的水洼"][route]+"照出了母舰的影子。","两岸炮手，听我报坐标。"]]
 		_: return [[0,"母舰的炮口转过来了。","哨兵，最后一辆车为什么停在桥心？"],[1,"车轴断了。两边的兵都在推。","刚才还有人问，推过界算不算越境。"],[3,["矿道","草原","峡谷","林地"][route]+"的援兵到了。告诉他们，尽管推。","这一步，算我越的。"]]
-const NAMES=["猫猫王国  /  炮长","狗狗王国  /  哨兵","界桥  /  上空"]
-const COLORS=["ffcb85","7ce9ef","ff9fca"]
+var xian:=false
+var destiny:=0
+const NAMES=["猫猫王国  /  炮长","狗狗王国  /  哨兵","界桥  /  上空","仙  /  照夜剑主"]
+const COLORS=["ffcb85","7ce9ef","ff9fca","89ffdb"]
 const ARRIVAL=4
 var chapter:=Label.new()
 var counter:=Label.new()
@@ -51,6 +53,7 @@ func side() -> int:
 	if reviewing: return preview_side
 	return 0 if Main.selected_character=="player1" else 1
 func actor() -> int:
+	if xian: return int(DIALOGUE[page][0])
 	return side() if page==DIALOGUE.size()-1 else int(DIALOGUE[page][0])
 var lines:Array[Label]=[]
 var prompt:=Label.new()
@@ -62,7 +65,12 @@ var landscape:=preload("res://ui/west.gd").new()
 
 func _ready() -> void:
 	SoundManager.mix_story(true)
-	if act>0: DIALOGUE=passage()
+	xian=(preview_job if reviewing else Main.job)==5
+	if xian:
+		if not reviewing: destiny=Main.relic("dao3")
+		elif destiny<=0: destiny=int(Main.ranks.get_value("xian","ending",1))
+		DIALOGUE=preload("res://ui/moon_story.gd").scene(act,route,ending,destiny)
+	elif act>0: DIALOGUE=passage()
 	elif ending: DIALOGUE=FINALE
 	layer=130
 	process_mode=Node.PROCESS_MODE_WHEN_PAUSED
@@ -75,6 +83,7 @@ func _ready() -> void:
 	avatar.scale=Vector2(12,12)
 	for i in range(2):
 		var town:=Label.new()
+		town.visible=not xian or (act>0 and not ending)
 		town.text=["猫猫王国","狗狗王国"][i]
 		put(town,Vector2(298+i*1194,539),26,Color("#ffda96" if i==0 else "#91ffe4"))
 		town.size.x=136
@@ -87,6 +96,9 @@ func _ready() -> void:
 	chapter.text="西大陆    /    序幕 · 第三声钟"
 	if act>0: chapter.text="第一章 · 天外来客    /    "+Main.CHAPTERS[act]+"    /    "+Main.PATH_NAMES[route]
 	if ending: chapter.text="第一章 · 天外来客    /    尾声 · 界碑的背面"
+	if xian:
+		chapter.text="仙传    /    借月还山    ·    "+(("留灯" if destiny==2 else "归山") if ending else ["借月","照影","问心","还山"][act])
+		for row in lines: row.add_theme_font_size_override("font_size",46)
 	put(chapter,Vector2(66,34),34,Color("#ffefc4"))
 	put(counter,Vector2(1182,666),31,Color("#e5e8ff"))
 	for tag in [chapter,counter]:
@@ -101,15 +113,24 @@ func put(label:Label,at:Vector2,px:int,c:Color) -> void:
 	label.add_theme_color_override("font_color",c)
 	add_child(label)
 
+var moon:Image
 func frame_art() -> Image:
+	if xian and act==0 and moon==null:
+		var painting:Texture2D=load("res://art/xian.png")
+		moon=painting.get_image()
+		if moon.is_compressed(): moon.decompress()
+		moon.resize(960,540,Image.INTERPOLATE_NEAREST)
 	var im:=landscape.landscape(not ending and (act>0 or page>=ARRIVAL))
 	landscape.border_scene(8 if ending else 6+page if act>0 else page)
 	if act>0: landscape.convoy(act,page)
 	if ending:
 		landscape.dawn(page)
-	im.resize(960,540,Image.INTERPOLATE_NEAREST)
+	if xian and act==0:
+		im=moon.duplicate()
+	else: im.resize(960,540,Image.INTERPOLATE_NEAREST)
 	var accent:=Color(COLORS[actor()])
 	for i in range(2):
+		if xian and act==0: break
 		var x:=149+597*i
 		im.fill_rect(Rect2i(x,269,68,23),Color("#231831"))
 	im.fill_rect(Rect2i(59,317,850,198),Color("#0b0d21"))
@@ -140,7 +161,9 @@ func show_page() -> void:
 	var animal:="cat" if who==0 else "dog"
 	textures.clear()
 	for f in [0,4]:
-		if who==2:
+		if who==3:
+			textures.append(preload("res://player/critters.gd").sprite("cat" if side()==0 else "dog",f,false,5))
+		elif who==2:
 			textures.append(landscape.signal_icon(f==4))
 		else:
 			textures.append(preload("res://player/critters.gd").sprite(animal,f,false,(preview_job if reviewing else Main.job) if last else [2,0][who]))
@@ -150,14 +173,15 @@ func show_page() -> void:
 	if not ending and last and act==0: prompt.text="左键 / 空格   进入第一章 · 天外来客"
 	if ending and last: prompt.text="左键 / 空格   查看结算"
 	if reviewing: prompt.text="左键 / 空格   返回营地" if last else "左键 / 空格   继续       ·       Esc   返回营地"
-	speaker.text=NAMES[who] if not last else ["猫猫王国","狗狗王国"][side()]+"  /  "+Main.JOBS[preview_job if reviewing else Main.job]
+	speaker.text=NAMES[who] if xian or not last else ["猫猫王国","狗狗王国"][side()]+"  /  "+Main.JOBS[preview_job if reviewing else Main.job]
 	lines[1].modulate=Color(COLORS[who])
 	for i in range(2):
 		lines[i].text=DIALOGUE[page][i+1]
-	if last and act==0:
+	if xian and last and act==0 and not ending and not reviewing: prompt.text="点击或空格   ·   借月还山"
+	if not xian and last and act==0:
 		lines[0].text="我守西门。把我的灯递给最后一辆车。" if side()==0 else "我去开路。炮长，借我一盏灯！"
 		lines[1].text="天亮的时候，我要看见一整队人。"
-	if ending and last:
+	if not xian and ending and last:
 		lines[0].text="我在这儿。小姑娘的灯，还亮着呢。" if side()==0 else "我还在呢。那一行，给我留着吧。"
 		lines[1].text="喂，东岸的，来吃早饭。门开着呢。" if side()==0 else "西门再开大点。我带了两人份的早饭。"
 	for row in lines:

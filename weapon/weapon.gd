@@ -33,7 +33,7 @@ var gun_range := 0.0
 func in_range(foe) -> bool:
 	if not is_instance_valid(foe) or foe.is_queued_for_deletion() or not foe.is_inside_tree():
 		return false
-	var radius := reach if Main.job==1 else 1024.0 if Main.job==0 else 780.0 if Main.job==4 else 835.0 if Main.job==3 else gun_range*absf(global_scale.x)
+	var radius := reach if Main.job==1 else 965.0 if Main.job==5 else 1024.0 if Main.job==0 else 780.0 if Main.job==4 else 835.0 if Main.job==3 else gun_range*absf(global_scale.x)
 	var origin:Vector2=player.global_position if Main.job==1 else global_position
 	return origin.distance_squared_to(foe.global_position)<=radius*radius
 
@@ -109,6 +109,8 @@ func refresh_weapon_stats():
 		timer.wait_time=0.84
 	elif Main.job==4:
 		timer.wait_time=0.66
+	elif Main.job==5:
+		timer.wait_time=0.62*(1.0-0.05*int(Main.stock.get(10,0)))
 	else:
 		timer.wait_time = bullet_shoot_time * 0.71 * (1.0 - 0.05 * int(Main.talents[2]) - 0.06 * int(Main.stock.get(6,0)))
 		bullet_hurt *= 1.04
@@ -153,12 +155,13 @@ func attack_base() -> float:
 		return 6.0*pow(1.5,rank-1)
 	if Main.job==1:
 		return 3.8*pow(1.5,rank-1)
+	if Main.job==5: return 3.7*pow(1.5,rank-1)
 	if Main.job==4: return 4.1*pow(1.5,rank-1)
 	if Main.job==3: return 4.8*pow(1.5,rank-1)
 	return bullet_hurt
 
 func weapon_info() -> String:
-	var label:String=["星弓","长剑",get_weapon_config().name,"星杖","雷针"][Main.job]
+	var label:String=["星弓","长剑",get_weapon_config().name,"星杖","雷针","照夜"][Main.job]
 	var hits:String=" ×%d"%pellet_count if Main.job==2 and pellet_count>1 else ""
 	return "%d   %s  Lv.%d     %.3f 秒     %.2f%s"%[get_index()+1,label,rank,timer.wait_time,Main.outgoing_damage(player,attack_base()),hits]
 
@@ -178,6 +181,11 @@ func _on_timer_timeout():
 		return
 	acquire()
 	if locked==null:
+		return
+	if Main.job==5:
+		stars_ready=(stars_ready+1)%3
+		flash=0.16
+		get_tree().current_scene.arts.fly(global_position,locked,attack_base(),stars_ready==0)
 		return
 	if Main.job==4:
 		chain_lightning()
@@ -275,7 +283,7 @@ func _on_timer_timeout():
 func _draw() -> void:
 	if not is_instance_valid(player):
 		return
-	var key:String=["bow","sword",weapon_type,"staff","volt"][Main.job]
+	var key:String=["bow","sword",weapon_type,"staff","volt","jade"][Main.job]
 	var tint:=Color(Main.HUES[clampi(rank,1,5)-1])
 	var sprite:=preload("res://ui/ink.gd").texture(key,tint)
 	var dims:=sprite.get_size()*minf(0.86,19.0/sprite.get_width())

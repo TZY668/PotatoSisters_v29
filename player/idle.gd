@@ -17,6 +17,11 @@ func px(x: int,y: int,w: int,h: int,c: Color) -> void:
 func _draw() -> void:
 	var bob := 0.55*sin(clock*3.3)
 	match role:
+		5:
+			for i in [-1,1]:
+				draw_set_transform(Vector2(i*12,2+sin(clock*2+i)*2),-PI/2+i*0.24)
+				draw_texture_rect(preload("res://ui/ink.gd").texture("jade"),Rect2(-10,-4,20,8),false)
+			draw_set_transform(Vector2.ZERO)
 		0:
 			draw_set_transform(Vector2(9,4+bob),sin(clock*2.4)*0.09)
 			for i in range(-6,7):

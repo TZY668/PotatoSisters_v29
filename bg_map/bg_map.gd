@@ -6,6 +6,7 @@ extends Node2D
 @onready var player = $player
 @onready var game_over = $game_over
 
+var arts:=preload("res://player/arts.gd").new()
 var is_game_over = false
 var zone: int = -1
 var freeze_time := 0.0
@@ -149,8 +150,10 @@ func _ready():
 	now_enemies.loot_requested.connect(drop_gold)
 	add_child(rescue)
 	add_child(expedition)
+	add_child(arts)
 	if has_node("/root/SoundManager"):
-		SoundManager.play_default_bgm(-16.5)
+		if Main.job==5: SoundManager.play_bgm("res://audio/bgm/xian.mp3",-15)
+		else: SoundManager.play_default_bgm(-16.5)
 	if now_enemies and !now_enemies.boss_defeated.is_connected(_on_now_enemies_boss_defeated):
 		now_enemies.boss_defeated.connect(_on_now_enemies_boss_defeated)
 	if player and !player.player_dead.is_connected(_on_player_player_dead):
@@ -295,6 +298,7 @@ func start_current_round():
 	now_enemies.start_round(game_ui.now_round_num, game_ui.is_boss_round())
 	rescue.begin(game_ui.now_round_num)
 	expedition.start(game_ui.now_round_num)
+	arts.begin(game_ui.now_round_num)
 
 func open_round_reward_panel():
 	if is_game_over or $scene_update.visible:
@@ -314,6 +318,7 @@ func open_round_reward_panel():
 				player.gold += 10
 			SoundManager.play_sfx("wave_complete", -8.0)
 		Main.save_game(player, wave + 1)
+	arts.stop()
 	expedition.end()
 	$scene_update.init()
 	if now_enemies.hunted:
@@ -338,11 +343,16 @@ var junction:CanvasLayer
 func _on_scene_update_continue_game():
 	if travelling or is_game_over or is_instance_valid(junction) or Main.pet_ticket or Main.reward_due!=0:
 		return
+	if Main.job==5 and arts.offer(game_ui.now_round_num): return
 	if Main.finale(game_ui.now_round_num):
 		is_game_over=true
 		game_ui.stop_round()
 		now_enemies.stop_round(true)
 		$scene_update.hide()
+		if Main.job==5:
+			Main.ranks.set_value("xian","ending",Main.relic("dao3"))
+			Main.record_stat("xian_end_"+str(Main.relic("dao3")),1)
+			Main.save_profile()
 		Main.record_stat("victories",1)
 		Main.settle()
 		Main.delete_saved_game()
@@ -410,8 +420,8 @@ func enter_route(id:int) -> void:
 	CampUI.words(dusk,"第 %d — %d 波   ·   %s"%[wave+1,wave+5,Main.PATH_NAMES[id]],Rect2(0,552,1920,56),29,Color("#b6eae2"))
 	if not Main.endless:
 		var ch:=clampi(int(wave/5),0,3)
-		CampUI.words(dusk,"第一章 · 天外来客    /    "+Main.CHAPTERS[ch],Rect2(0,354,1920,66),36,CampUI.SEA)
-		CampUI.words(dusk,Main.DISPATCHES[ch].replace("\n","  "),Rect2(0,658,1920,62),29,CampUI.TEXT)
+		CampUI.words(dusk,("仙传 · 借月还山    /    "+arts.CHAPTERS[ch]) if Main.job==5 else "第一章 · 天外来客    /    "+Main.CHAPTERS[ch],Rect2(0,354,1920,66),36,CampUI.SEA)
+		CampUI.words(dusk,arts.POEM[ch] if Main.job==5 else Main.DISPATCHES[ch].replace("\n","  "),Rect2(0,658,1920,62),29,CampUI.TEXT)
 	for line in dusk.get_children():
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	SoundManager.play_sfx("charge",-10,1.25)
@@ -444,6 +454,7 @@ func _on_now_enemies_boss_defeated():
 	open_round_reward_panel()
 
 func _on_player_player_dead():
+	arts.stop()
 	if is_game_over:
 		return
 	set_focus_time(false)
@@ -557,7 +568,7 @@ func update_deck_label() -> void:
 	var luck:=Main.luck_parts(wave)
 	var deck_text:="%s    %.2f 秒    /    刷新上限 %d 次\n%s   ·   %s\n宝箱率  %d%%    /    上限 40%%"%[player.DASH_NAMES[Main.job],player.dash_period(),player.reset_limit(),Main.SPIRITS[Main.spirit_id()],"先见已激活" if Main.foresight() else "星灵能量 %d%%"%Main.relics.get("spark",100),roundi(100*Main.chest_rate(wave))]
 	CampUI.words(dossier,deck_text,Rect2(35,603,488,99),21)
-	CampUI.words(dossier,"基础 5  加点 +%d  饰品 +%d  卡牌 +%d  地区 +%d  塔罗 +%d"%luck,Rect2(30,705,499,35),17,CampUI.SOFT)
+	CampUI.words(dossier,arts.inventory() if Main.job==5 else "基础 5  加点 +%d  饰品 +%d  卡牌 +%d  地区 +%d  塔罗 +%d"%luck,Rect2(30,705,499,35),17,CampUI.SOFT)
 	var tarot_ui:=preload("res://ui/tarot.gd")
 	var active:=tarot_ui.active_pair(Main.tarot)
 	for i in range(3):
@@ -586,8 +597,8 @@ func update_deck_label() -> void:
 			continue
 		var gun=guns[i]
 		var hue:=Color(Main.HUES[clampi(gun.rank,1,5)-1])
-		var sprite:String=["bow","sword",gun.weapon_type,"staff","volt"][Main.job]
-		var weapon_name:String=["星弓","长剑",gun.get_weapon_config().name,"星杖","雷针"][Main.job]
+		var sprite:String=["bow","sword",gun.weapon_type,"staff","volt","jade"][Main.job]
+		var weapon_name:String=["星弓","长剑",gun.get_weapon_config().name,"星杖","雷针","照夜"][Main.job]
 		CampUI.icon(readout,preload("res://ui/ink.gd").texture(sprite,hue),Rect2(13,y+6,45,41))
 		CampUI.words(readout,weapon_name+"  Lv.%d"%gun.rank,Rect2(69,y,180,53),21,hue)
 		CampUI.words(readout,"%.3f 秒"%gun.timer.wait_time,Rect2(236,y,130,53),21,CampUI.TEXT,true)
@@ -630,7 +641,18 @@ func _build_pause_menu() -> void:
 	arsenal.position=Vector2(1266,111)
 	arsenal.add_child(readout)
 	var settings:=CampUI.panel(pause_shade,Rect2(1266,697,578,272))
-	CampUI.words(settings,"界面显示                 ~ 开发者选项",Rect2(28,13,510,58),28,CampUI.SEA)
+	CampUI.words(settings,"界面显示",Rect2(28,13,212,58),28,CampUI.SEA)
+	var shake:=Button.new()
+	shake.name="Shake"
+	shake.position=Vector2(267,14)
+	shake.size=Vector2(276,54)
+	shake.text="震屏   ·   "+["关闭","轻微","标准","强烈"][Main.shake_level()]
+	CampUI.style(shake,false,22,CampUI.SEA)
+	shake.pressed.connect(func():
+		Main.ranks.set_value("settings","shake32",(Main.shake_level()+1)%4)
+		shake.text="震屏   ·   "+["关闭","轻微","标准","强烈"][Main.shake_level()]
+		Main.save_profile())
+	settings.add_child(shake)
 	for i in range(3):
 		var b:=Button.new()
 		b.position=Vector2(26+178*i,85)
@@ -693,6 +715,7 @@ func _add_pause_button(parent: VBoxContainer, label_text: String, callback: Call
 	parent.add_child(button)
 
 func _open_pause_menu() -> void:
+	arts.calm()
 	if is_game_over:
 		return
 	set_focus_time(false)
@@ -851,7 +874,8 @@ const ITEMS = [
 	["枪手专属 · 雷鸣", "连射间隔缩短 6%，最多 5 件", "rapid", 1, 18],
 	["寻宝罗盘","本局宝箱出现率 +3%，最多 5 件","luck",3,16],
 	["星尘透镜","星杖爆炸半径 +12，最多 5 件","nova",12,18],
-	["巡雷师专属 · 引线","连锁距离 +26，最多 5 件","link",26,15]
+	["巡雷师专属 · 引线","连锁距离 +26，最多 5 件","link",26,15],
+	["仙专属 · 磨剑石","飞剑攻击间隔缩短 5%，最多 5 件","whet",5,15]
 ]
 var pets_mode := false
 var direct := false
@@ -970,7 +994,7 @@ func _refresh_pet_shop() -> void:
 		var glyph:int=n if deck_mode else ([1,7,3,5,4,6][mini(n,5)] if goods_mode else [0,1,3,4,6,8][mini(n,5)])
 		if not goods_mode: row[4].texture=preload("res://ui/card_album.gd").icon(glyph)
 		if not deck_mode and not pets_mode and n==4:
-			row[4].texture=preload("res://ui/ink.gd").texture("bag" if goods_mode else ["bow","sword","pistol","staff","volt"][Main.job])
+			row[4].texture=preload("res://ui/ink.gd").texture("bag" if goods_mode else ["bow","sword","pistol","staff","volt","jade"][Main.job])
 		if goods_mode and n<6:
 			row[4].texture=preload("res://ui/item_icon.gd").picture(n)
 		row[1].add_theme_color_override("font_color",CampUI.TEXT)
@@ -1020,7 +1044,7 @@ func _refresh_pet_shop() -> void:
 				btn.disabled = Main.selected_pet==id or rank_now==0
 				btn.text = "出战中" if Main.selected_pet==id else "更换" if rank_now else "未获得"
 		else:
-			var i: int = n if n < 4 else (7 if n==5 else ([4,5,6,8,9][Main.job]))
+			var i: int = n if n < 4 else (7 if n==5 else ([4,5,6,8,9,10][Main.job]))
 			var count: int = Main.stock.get(i,0)
 			row[1].text = "%s    ×%d" % [ITEMS[i][0],count]
 			row[2].text = ITEMS[i][1]
@@ -1070,7 +1094,7 @@ func _select_row(id: String) -> void:
 		if i == 5:
 			i=7
 		elif i == 4:
-			i = [4,5,6,8,9][Main.job]
+			i = [4,5,6,8,9,10][Main.job]
 		var count: int = int(Main.stock.get(i,0))
 		if player.gold < price(i) or (i >= 4 and count >= 5):
 			return

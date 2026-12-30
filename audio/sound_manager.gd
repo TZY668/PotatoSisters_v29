@@ -2,6 +2,7 @@ extends Node
 
 const BGM_PATH = "res://audio/bgm/4yue5ri_bgm.mp3"
 const SFX_PATHS = {
+	"heaven":"res://audio/sfx/heaven.wav",
 	"sword":"res://audio/sfx/sword.wav",
 	"charge": "res://audio/sfx/charge.wav",
 	"ready": "res://audio/sfx/ready.wav",
@@ -52,6 +53,7 @@ func play_bgm(path: String, volume_db := -18.0):
 		return
 	var stream = load(path)
 	if bgm_player.stream != stream:
+		bgm_player.stop()
 		bgm_player.stream = stream
 	if active_story or bgm_player.playing:
 		mix_story(false,volume_db)

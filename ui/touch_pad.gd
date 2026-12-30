@@ -29,6 +29,10 @@ func _input(e:InputEvent) -> void:
 		if e is InputEventScreenTouch and not e.pressed: reset()
 		else: steer(p)
 	elif e is InputEventScreenTouch and e.pressed:
+		if Main.job==5 and arena.arts.meter.visible and arena.arts.meter.get_rect().has_point(p):
+			arena.arts.unleash()
+			get_viewport().set_input_as_handled()
+			return
 		if finger<0 and p.distance_to(PAD)<=105:
 			finger=e.index
 			steer(p)

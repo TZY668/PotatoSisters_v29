@@ -106,7 +106,7 @@ static func sprite(id: String, frame: int = 0, tiny: bool = false, role: int = -
 static func dress(img: Image,id: String,role: int,frame: int,bob: int) -> void:
 	var cat := id=="cat"
 	var ink := Color("#261e32")
-	var accents := ["48d8b1","ff7380","ffb546","b48dff","54eafa"] if cat else ["289c91","ce394b","d68736","956aff","36afdf"]
+	var accents := ["48d8b1","ff7380","ffb546","b48dff","54eafa","61f4cc"] if cat else ["289c91","ce394b","d68736","956aff","36afdf","9ef9ee"]
 	var a := Color(accents[role])
 	var dark := Color("#454365") if cat else Color("#263143")
 	var gold := Color("#ffdb70")
@@ -128,6 +128,12 @@ static func dress(img: Image,id: String,role: int,frame: int,bob: int) -> void:
 				img.fill_rect(Rect2i(x,12+bob,3,1),colors.t)
 		stamp(img,7,18+bob,["xxaaaaaaaaaaxx","xsdxaag gaaxdsx".replace(" ",""),"xsdxdxggxdxdsx",".xxddxssxddxx.","...xddddddx..."],colors)
 	match role:
+		5:
+			# Jade hairpin, crossing lapels and windblown silk
+			stamp(img,7,bob,["......gg......","....g.ga.g....","....xgaagx....","...xxgwwgxx...","..xwwwaawwwx..",".xwswwggwwswx.","xwwswwwwwwswwx","xwswwsggswwswx","xswss.aa.ssswx","xsx........xsx"],colors)
+			stamp(img,4,17+bob,["..xxx..........xxx..",".xaawwwaa..aawwwaax.","xaawwswwaggaawwswwax","xawwsxawwaawwaxswwax","xwwgx.xaagggax.xgwwx",".xggx.xggwaggx.xggx.","..xx.xwwaagaawx.xx..","....xwwaawwgaawx....","...xwsaawwawwsawx...","...xggggggggggggx..."],colors)
+			stamp(img,0,14+frame%3,["aw.....","gaw..aa",".waaaaw","..www.."],colors)
+			stamp(img,21,13+(frame+1)%3,[".....ag","....aaw","..aaaw.","aaww..."],colors)
 		4:
 			stamp(img,4,4+bob,["..xggx........xggx..","..xwgx........xwgx..","...xaaxxxxxxxxaax...","xxxaaccccccccccaaxxx","xaawwaaaxxxxaaawwaax","xawwwgaaxxxxagwwwaax",".xxxxxxx....xxxxxxx."],colors.merged({"c":Color("#71fbff")}))
 			stamp(img,6,18+bob,["xaaaddggggddaaax",".xaaadgggddaaax.","..xxxddgggxxxx..","......gg........"],colors)

@@ -32,7 +32,7 @@ func _draw() -> void:
 		var x:=(i%columns)*70
 		var y:=floori(float(i)/columns)*84
 		var col:=Color(Main.HUES[ranks[i]-1])
-		var key:String=["bow","sword",models[i],"staff","volt"][Main.job]
+		var key:String=["bow","sword",models[i],"staff","volt","jade"][Main.job]
 		var tex:=Ink.texture(key,col)
 		Ink.plate(self,Rect2(x,y,66,83),col.lerp(Color.WHITE,pulse))
 		var mid:=Vector2(x+33,y+28)
