@@ -149,11 +149,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		_back()
 		get_viewport().set_input_as_handled()
 
+var overwrite:=0
+var browsing:=false
 func _check_save() -> void:
-	if Main.has_saved_game(endless):
+	overwrite=0
+	_screen(6)
+
+func choose_slot(n:int) -> void:
+	if page==8:
+		Main.active_slot=n
+		_resume(browsing)
+	elif Main.has_saved_game(endless,n) and overwrite!=n:
+		overwrite=n
 		_screen(6)
+		buttons[n-1].grab_focus()
 	else:
+		Main.active_slot=n
 		_start()
+
+func browse(inf:bool) -> void:
+	browsing=inf
+	_screen(8)
 
 func _start() -> void:
 	if busy:
@@ -219,7 +235,8 @@ func home() -> void:
 	logo.add_theme_constant_override("shadow_offset_y",8)
 	logo.add_theme_color_override("font_shadow_color",Color("#9a5147"))
 	_button("开始冒险     →",357,_screen.bind(7),true,155,584)
-	var saved:=Main.has_saved_game(true) or Main.has_saved_game(false)
+	var saved:=Main.first_slot(true)>0 or Main.first_slot(false)>0
+	browsing=endless if Main.first_slot(endless)>0 else not endless
 	var resume:=_button("继续冒险" if saved else "继续冒险    ·    暂无存档",459,_screen.bind(8),false,155,584)
 	resume.disabled=not saved
 	for i in range(4):
@@ -339,36 +356,40 @@ func prepare() -> void:
 	_button("确认出发     →",966,_check_save,true,1343,490)
 	buttons[0].grab_focus()
 
-func save_info(infinite:bool) -> Dictionary:
-	if not Main.has_saved_game(infinite): return {}
+func save_info(infinite:bool,n:int=0) -> Dictionary:
+	if n==0: n=Main.first_slot(infinite)
+	if n==0 or not Main.has_saved_game(infinite,n): return {}
 	var file:=ConfigFile.new()
-	if file.load(Main.run_file(infinite))!=OK: return {}
+	if file.load(Main.run_file(infinite,n))!=OK: return {}
 	return file.get_value("run","data",{})
+
 func saves() -> void:
-	var confirm:=page==6
-	CampUI.words(board,"已有冒险进度" if confirm else "继续冒险",Rect2(180,84,1560,100),68,GOLD,true)
-	CampUI.words(board,"新局首次保存将覆盖下方存档。另一模式不受影响。" if confirm else "选择要返回的战场",Rect2(180,196,1560,62),30,CREAM,true)
-	for i in range(1 if confirm else 2):
-		var inf:=endless if confirm else i==1
-		var data:=save_info(inf)
-		var x:=590 if confirm else 190+i*796
-		CampUI.panel(board,Rect2(x,309,744,474))
-		CampUI.words(board,"无限远征" if inf else "剧情 · 天外来客",Rect2(x+45,345,654,65),39,CampUI.SEA)
-		if data.is_empty():
-			CampUI.words(board,"暂无存档",Rect2(x,447,744,117),32,CampUI.SOFT,true)
-		else:
-			var id:=clampi(int(data.get("job",0)),0,4)
-			CampUI.icon(board,preload("res://player/critters.gd").sprite("cat" if data.character=="player1" else "dog",0,false,id),Rect2(x+44,435,166,166))
-			var stage:=int(data.next_round) if data.get("resume_direct",false) else maxi(1,int(data.next_round)-1)
-			CampUI.words(board,"第 %d 波%s    /    %s"%[stage,"" if data.get("resume_direct",false) else "结算",Main.JOBS[id]],Rect2(x+243,442,474,55),32,GOLD)
-			CampUI.words(board,"生命  %d / %d     等级  %d\n金币  %d     难度  %s"%[data.now_hp,data.max_hp,data.level,data.gold,LEVELS[maxi(0,MODES.find(data.difficulty))]],Rect2(x+243,505,482,98),26)
-		var b:=_button("继续原存档" if confirm else "回到战场",646,_resume.bind(inf),not data.is_empty(),x+45,654)
-		b.disabled=data.is_empty()
-	if confirm: _button("仍然开始新局",836,_start,false,985,344)
-	_button("←   返回",836,_back,false,590 if confirm else 788,344)
-	for b in buttons:
-		if not b.disabled:
-			b.grab_focus()
+	var fresh:=page==6
+	var inf:=endless if fresh else browsing
+	CampUI.words(board,("开始冒险" if fresh else "继续冒险")+"    /    "+("无限远征" if inf else "剧情模式"),Rect2(160,80,1600,99),62,GOLD,true)
+	CampUI.words(board,("开启新局会替换第 %d 槽，其他进度不变。"%overwrite if overwrite else "选择本局使用的存档位") if fresh else "选择要返回的战场",Rect2(150,185,1620,68),30,CREAM,true)
+	for i in range(3):
+		var n:=i+1
+		var data:=save_info(inf,n)
+		var x:=120+570*i
+		CampUI.panel(board,Rect2(x,287,540,500))
+		CampUI.words(board,"存档  0%d"%n,Rect2(x,319,540,62),38,CampUI.SEA,true)
+		var label:="空存档"
+		if not data.is_empty():
+			var id:=clampi(int(data.get("job",0)),0,Main.JOBS.size()-1)
+			var direct:=bool(data.get("resume_direct",false))
+			var stage:=maxi(1,int(data.next_round)-(0 if direct else 1))
+			label="%s  ·  %s  ·  %s\n第 %d 波%s    /    等级 %d\n生命 %d / %d    ·    金币 %d"%[HEROES[0 if data.character=="player1" else 1],Main.JOBS[id],LEVELS[maxi(0,MODES.find(data.difficulty))],stage,"" if direct else "结算",data.level,data.now_hp,data.max_hp,data.gold]
+		CampUI.words(board,label,Rect2(x+10,405,520,190),28,CREAM,true)
+		var action:="回到战场"
+		if fresh: action="在此开始" if data.is_empty() else "确认覆盖" if overwrite==n else "替换存档"
+		var btn:=_button(action,643,choose_slot.bind(n),fresh and overwrite==n,x+44,452)
+		btn.disabled=not fresh and data.is_empty()
+	if not fresh: _button("切换到剧情" if inf else "切换到无限",845,browse.bind(not inf),false,987,360)
+	_button("←   返回",845,_back,false,780 if fresh else 573,360)
+	for btn in buttons:
+		if not btn.disabled:
+			btn.grab_focus()
 			break
 var replay:CanvasLayer
 func dispatch() -> void:
@@ -401,7 +422,7 @@ func dispatch() -> void:
 		CampUI.style(ending,false,24)
 
 func _story_action(resume:bool) -> void:
-	if resume: _resume(false)
+	if resume: browse(false)
 	else:
 		endless=false
 		_screen(7)

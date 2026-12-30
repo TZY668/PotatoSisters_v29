@@ -53,7 +53,7 @@ func _process(delta:float) -> void:
 	cooldown-=delta/Engine.time_scale
 	if cooldown>0 and zone==arena.zone:
 		return
-	cooldown=0.065
+	cooldown=0.14 if Main.mobile_lite else 0.065
 	if zone!=arena.zone:
 		zone=arena.zone
 		terrain.clear()

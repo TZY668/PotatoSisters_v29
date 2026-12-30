@@ -42,15 +42,15 @@ func _draw() -> void:
 		# Keep all full-opacity effects outside the play area.
 		for side in [0,1]:
 			draw_set_transform(Vector2(1920*side,0),0,Vector2(1-2*side,1))
-			for j in range(22):
+			for j in range(6 if Main.mobile_lite else 22):
 				var f:=1.0-float(j)/22
 				draw_rect(Rect2(8*j,0,8,1080),Color(0.15,0.12,0.38,0.67*f*f*blend))
 			draw_rect(Rect2(0,0,4,1080),Color(MINT,0.9*blend))
-			for i in range(40):
+			for i in range(12 if Main.mobile_lite else 40):
 				var major:=i%5==0
 				var y:=fposmod(i*27+clock*24,1080)
 				draw_rect(Rect2(5,y,23 if major else 8,3),Color(MINT,blend*(0.76 if major else 0.32)))
-			for i in range(13):
+			for i in range(4 if Main.mobile_lite else 13):
 				var pos:=Vector2(34+i*37%92,fposmod(i*87-clock*(30+i*4),1080))
 				var c:=Color(MINT,blend*(0.4+0.25*sin(clock*3+i)))
 				draw_rect(Rect2(pos-Vector2(2,6),Vector2(4,12)),c)

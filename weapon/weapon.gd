@@ -55,7 +55,7 @@ func acquire() -> void:
 			best=score
 			winner=foe
 	locked=winner
-	aim_clock=0.09
+	aim_clock=0.14 if Main.mobile_lite else 0.09
 
 var player = null
 

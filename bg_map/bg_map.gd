@@ -49,6 +49,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		return
 	match event.button_index:
 		MOUSE_BUTTON_LEFT:
+			if Main.mobile_lite: return
 			focus_pending=not focus_pending
 		MOUSE_BUTTON_RIGHT:
 			player.cast_arc(player.get_global_mouse_position()-player.global_position)
@@ -171,6 +172,7 @@ func _ready():
 		game_ui.hide()
 		begin_story()
 	_build_pause_menu()
+	if Main.mobile_lite: game_ui.add_child(preload("res://ui/touch_pad.gd").new())
 	_layout_map()
 	add_child(preload("res://ui/dev_console.gd").new())
 
@@ -645,7 +647,7 @@ func _build_pause_menu() -> void:
 	column.add_theme_constant_override("separation",19)
 	pause_panel.add_child(column)
 	var title:=Label.new()
-	title.text="游戏暂停"
+	title.text="游戏暂停  ·  槽 %d"%Main.active_slot
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size",51)
 	title.modulate=CampUI.HONEY
@@ -706,6 +708,7 @@ func _open_pause_menu() -> void:
 	get_tree().paused = true
 
 func _resume_from_pause() -> void:
+	game_ui.refresh_items()
 	pause_layer.hide()
 	$scene_update.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	get_tree().paused = pause_previous_state
@@ -719,7 +722,7 @@ func _save_from_pause() -> bool:
 	var is_intermission: bool = bool($scene_update.visible)
 	var save_round: int = maxi(1, int(game_ui.now_round_num) + (1 if is_intermission else 0))
 	var ok: bool = Main.save_game(player, save_round, not is_intermission)
-	pause_status.text = "进度已保存" if ok else "存档失败，请重试"
+	pause_status.text = "已保存至第 %d 槽"%Main.active_slot if ok else "存档失败，请重试"
 	return ok
 
 func _return_to_menu_from_pause() -> void:
@@ -965,9 +968,11 @@ func _refresh_pet_shop() -> void:
 		var btn: Button = row[0]
 		row[4].visible=not pets_mode
 		var glyph:int=n if deck_mode else ([1,7,3,5,4,6][mini(n,5)] if goods_mode else [0,1,3,4,6,8][mini(n,5)])
-		row[4].texture=preload("res://ui/card_album.gd").icon(glyph)
+		if not goods_mode: row[4].texture=preload("res://ui/card_album.gd").icon(glyph)
 		if not deck_mode and not pets_mode and n==4:
 			row[4].texture=preload("res://ui/ink.gd").texture("bag" if goods_mode else ["bow","sword","pistol","staff","volt"][Main.job])
+		if goods_mode and n<6:
+			row[4].texture=preload("res://ui/item_icon.gd").picture(n)
 		row[1].add_theme_color_override("font_color",CampUI.TEXT)
 		CampUI.style(btn,false,21,CampUI.SEA)
 		CampUI.style(row[3],false,20)

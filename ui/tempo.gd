@@ -26,7 +26,12 @@ func _ready() -> void:
 	treasure.position=Vector2(4,-100)
 	mission.modulate = HONEY
 
+var redraw_wait:=0.0
 func _process(_delta: float) -> void:
+	if Main.mobile_lite:
+		redraw_wait-=_delta/Engine.time_scale
+		if redraw_wait>0: return
+		redraw_wait=0.09
 	var fire: bool = Main.deck.has(0) and Main.deck.has(1)
 	var swift: bool = Main.deck.has(3) and Main.deck.has(4)
 	title.text = "空格  %s   %s" % [("烈焰" if fire else "")+("疾风" if swift else "")+hero.DASH_NAMES[Main.job], "就绪" if hero.dash_cooldown<=0 else "%.1f 秒" % hero.dash_cooldown]

@@ -132,6 +132,7 @@ func _process(delta):
 	
 	# Keyboard always wins, even when the cursor crosses the hero.
 	current_move_dir=wasd_dir
+	if not stick.is_zero_approx(): current_move_dir=stick
 	if using_mouse and wasd_dir==Vector2.ZERO:
 		if mouse_pos.distance_to(self_pos)>36:
 			travel_dir=mouse_dir
@@ -154,7 +155,7 @@ func _process(delta):
 		trace_clock -= real_step
 		if trace_clock<=0:
 			trail()
-			trace_clock = 0.032
+			trace_clock = 0.064 if Main.mobile_lite else 0.032
 		if dash_left<=0:
 			burst()
 	elif current_move_dir != Vector2.ZERO:
@@ -193,6 +194,7 @@ func _setup_pet_visual() -> void:
 func _update_pet_visual(_delta: float) -> void:
 	pass # Companion node animates itself.
 
+var stick:=Vector2.ZERO
 func _input(event):
 	if event is InputEventKey and event.keycode==KEY_SPACE and event.pressed and not event.echo and not is_dead and not get_tree().paused:
 		dash_requested = true

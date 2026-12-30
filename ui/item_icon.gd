@@ -7,8 +7,19 @@ const ICONS = [
 ["...##...","###ww###","#wwwwww#","#w++++w#","#w++++w#",".#w++w#.","..#ww#..","...##..."],
 ["......##","....##w#","..##ww+#",".#ww++#.","#ww++#..","#w++###.","##++##..","..##...."],
 ["...ww...",".#.+w.#.","..++++..","ww+##+ww","ww+##+ww","..++++..",".#.w+.#.","...ww..."],
-["........","........","........","........","........","........","........","........"],
+["..####..",".#....#.","########","#wwwwww#","#++++++#","##wwww##","#++++++#",".######."],
 ["....####","...#ww+#","..#w++#.","..#+w+#.",".#w++#..","#w++#...","#+##....","##......"]]
+static var cache:Dictionary={}
+static func picture(id:int) -> Texture2D:
+	if cache.has(id): return cache[id]
+	var img:=Image.create(8,8,false,Image.FORMAT_RGBA8)
+	for y in range(8):
+		for x in range(8):
+			var c:String=ICONS[id][y][x]
+			if c!=".": img.set_pixel(x,y,INK if c=="#" else Color.WHITE if c=="w" else Color(TINT[id]))
+	cache[id]=ImageTexture.create_from_image(img)
+	return cache[id]
+
 func _draw() -> void:
 	if item<0:
 		return

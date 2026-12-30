@@ -13,7 +13,7 @@ func _ready() -> void:
 var columns:=6
 func fit(hourglass:bool,spirit:bool) -> void:
 	columns=3 if hourglass or spirit else 6
-	position=Vector2(34,384 if hourglass else 453)
+	position=Vector2(132 if spirit and not hourglass else 34,384 if hourglass else 453)
 	size=Vector2(206,167) if columns==3 else Vector2(416,83)
 	queue_redraw()
 

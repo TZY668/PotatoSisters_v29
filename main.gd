@@ -137,9 +137,15 @@ const WEAPON_TYPE_CONFIG = {
 }
 
 # Called when the node enters the scene tree for the first time.
+var mobile_lite:bool=OS.has_feature("mobile") or "--mobile-test" in OS.get_cmdline_user_args()
 func _ready():
-	get_window().title="马铃薯姐妹 · 天外来客  V30"
-	print("Tianwai V30 | ",ProjectSettings.globalize_path("res://project.godot"))
+	if mobile_lite:
+		Engine.max_fps=30
+		get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
+		get_window().content_scale_size=Vector2i(1280,720)
+		get_window().content_scale_factor=2.0/3.0
+	get_window().title="马铃薯姐妹 · 天外来客  V31"
+	print("Tianwai V31 | ",ProjectSettings.globalize_path("res://project.godot"))
 	ranks.load(PROFILE)
 	if copies.is_empty():
 		init_copies()
@@ -182,14 +188,21 @@ func get_weapon_config(weapon_type: String) -> Dictionary:
 		return WEAPON_TYPE_CONFIG[weapon_type]
 	return WEAPON_TYPE_CONFIG["pistol"]
 
-func run_file(infinite:bool) -> String:
-	return SAVE_PATH if infinite else "user://potato_story_save.cfg"
+var active_slot:=1
+func run_file(infinite:bool,slot:int=active_slot) -> String:
+	var base:String=SAVE_PATH if infinite else "user://potato_story_save.cfg"
+	return base if slot==1 else base.get_basename()+"_"+str(slot)+".cfg"
 
-func has_saved_game(infinite:bool=endless) -> bool:
+func first_slot(infinite:bool) -> int:
+	for i in range(1,4):
+		if has_saved_game(infinite,i): return i
+	return 0
+
+func has_saved_game(infinite:bool=endless,slot:int=active_slot) -> bool:
 	# 仅将当前版本写入且包含关键进度字段的存档视为有效存档。
 	# 旧版本或损坏/空白的配置文件不会再让主菜单误报“有存档”。
 	var config := ConfigFile.new()
-	if config.load(run_file(infinite)) != OK:
+	if config.load(run_file(infinite,slot)) != OK:
 		return false
 	if int(config.get_value("run", "schema_version", 0)) != SAVE_SCHEMA_VERSION:
 		return false
@@ -255,8 +268,12 @@ func save_game(player_node: Player, next_round: int, resume_direct: bool = false
 	var config := ConfigFile.new()
 	config.set_value("run", "schema_version", SAVE_SCHEMA_VERSION)
 	config.set_value("run", "data", data)
-	var result := config.save(run_file(endless))
-	return result == OK
+	var path:=run_file(endless)
+	var temp:=path+".tmp"
+	if config.save(temp)!=OK: return false
+	var check:=ConfigFile.new()
+	if check.load(temp)!=OK or not check.has_section_key("run","data"): return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(path))==OK
 
 func load_saved_game() -> bool:
 	if not has_saved_game():

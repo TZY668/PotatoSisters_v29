@@ -66,12 +66,25 @@ func _ready():
 		icon_node.position = Vector2(12,19)
 		icon_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(icon_node)
+		for j in range(2):
+			var caption:=Label.new()
+			caption.position=Vector2(49 if j==0 else 75,0)
+			caption.size=Vector2(26 if j==0 else 115,70)
+			caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			caption.add_theme_font_size_override("font_size",22 if j==0 else 24)
+			caption.add_theme_color_override("font_color",Color("#ffda84") if j==0 else Color.WHITE)
+			caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			caption.text=str(i+1) if j==0 else "空"
+			slot.add_child(caption)
 		var skin := StyleBoxFlat.new()
 		skin.bg_color = Color("#11172bdd")
 		skin.border_color = Color("#61d5c9")
 		skin.set_border_width_all(3)
 		skin.set_corner_radius_all(6)
 		slot.add_theme_stylebox_override("normal",skin)
+		slot.add_theme_stylebox_override("disabled",skin)
+		slot.add_theme_stylebox_override("pressed",skin)
 		var hover_skin := skin.duplicate() as StyleBoxFlat
 		hover_skin.border_color = Color("#ffbf67")
 		slot.add_theme_stylebox_override("hover",hover_skin)
@@ -105,21 +118,13 @@ func init_round():
 	pass
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
+var redraw_wait:=0.0
 func _process(delta):
-	for i in range(5):
-		var slot := slots[i]
-		slot.visible = not folds[2] and i<Main.pack.size()
-		if not slot.visible:
-			continue
-		slot.position = Vector2(960-101*Main.pack.size()+202*i,975)
-		var id: int = Main.pack[i]
-		slot.disabled = id<0
-		var icon_node = slot.get_child(0)
-		if icon_node.item!=id:
-			icon_node.item = id
-			icon_node.queue_redraw()
-		slot.text = ("      " if id>=0 else "")+"%d   %s" % [i+1, "空" if id<0 else Main.GOODS[id][0]]
-		slot.tooltip_text = "" if id<0 else Main.GOODS[id][1]
+	if Main.mobile_lite:
+		redraw_wait-=delta/Engine.time_scale
+		if redraw_wait>0: return
+		redraw_wait=0.065
+	refresh_items()
 	var effects := PackedStringArray()
 	if player.rush>0:
 		effects.append("疾风 %.1f" % player.rush)
@@ -189,6 +194,22 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if id>=0:
 			use_item(id)
 
+func refresh_items() -> void:
+	for i in range(5):
+		var slot := slots[i]
+		slot.visible = not folds[2] and i<Main.pack.size()
+		if not slot.visible:
+			continue
+		slot.position = Vector2(960-101*Main.pack.size()+202*i,975)
+		var id: int = Main.pack[i]
+		slot.disabled = id<0
+		var icon_node = slot.get_child(0)
+		if icon_node.item!=id:
+			icon_node.item = id
+			icon_node.queue_redraw()
+			slot.get_child(2).text="空" if id<0 else Main.GOODS[id][0]
+			slot.tooltip_text="" if id<0 else Main.GOODS[id][1]
+
 func use_item(i: int) -> void:
 	if get_tree().paused or player.is_dead or i<0 or i>=Main.pack.size():
 		return
@@ -210,6 +231,7 @@ func use_item(i: int) -> void:
 		_:
 			return
 	Main.pack[i] = -1
+	refresh_items()
 	SoundManager.play_sfx("equip",-10)
 	Main.save_game(player,now_round_num,true)
 
@@ -240,7 +262,6 @@ func sync_hud() -> void:
 	$TimeMeter.queue_redraw()
 	$Armament.visible=true
 	$Armament.fit(folds[0],folds[1])
-	if folds[1] and not folds[0]: controls[1].position.x=252
 	$Tempo.visible=not folds[2]
 	effect.visible=not folds[2]
-	for i in range(slots.size()): slots[i].visible=not folds[2] and i<Main.pack.size()
+	refresh_items()

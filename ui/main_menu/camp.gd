@@ -4,8 +4,13 @@ func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE
 	size=Vector2(1920,1080)
 	texture_filter=TEXTURE_FILTER_NEAREST
+var redraw_wait:=0.0
 func _process(dt:float) -> void:
 	clock+=dt
+	if Main.mobile_lite:
+		redraw_wait-=dt/Engine.time_scale
+		if redraw_wait>0: return
+		redraw_wait=0.08
 	queue_redraw()
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2(4,4))

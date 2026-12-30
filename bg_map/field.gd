@@ -17,8 +17,13 @@ func setup(id:int) -> void:
 		add_child(base)
 	base.queue_redraw()
 	queue_redraw()
+var redraw_wait:=0.0
 func _process(delta:float) -> void:
 	clock+=delta
+	if Main.mobile_lite:
+		redraw_wait-=delta/Engine.time_scale
+		if redraw_wait>0: return
+		redraw_wait=0.08
 	queue_redraw()
 func paint_ground() -> void:
 	for x in range(-360,1056,24):
@@ -33,7 +38,7 @@ func _draw() -> void:
 		var t:=fmod(clock*0.52+i*0.2,1.0)
 		var p:=Vector2(237+t*20+sin(9*t)*3,172-34*t).round()+ (Vector2(45,171) if biome==5 else Vector2.ZERO)
 		draw_rect(Rect2(p,Vector2.ONE*roundf(3+6*t)),Color(0.22,0.15,0.32,0.56*(1-t)))
-	for i in range(36):
+	for i in range(12 if Main.mobile_lite else 36):
 		var t:=fmod(clock*0.39+0.137*i,1.0)
 		var p:=Vector2(60+posmod(i*137,560)+sin(t*6+i)*8,73+posmod(i*81,455)-t*24).round()
 		var c:=Color(1,0.97,0.7,0.75*sin(t*PI))
