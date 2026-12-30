@@ -55,11 +55,22 @@ var page:=0
 var preview:Label
 var balance:Label
 func offers_at(n:int) -> Array:
-	var pool:=Main.shuffled_ids([10,0,1,2,3,4,11,12,13],wave,715)
-	var ids:Array=pool.slice((n%2)*3,(n%2)*3+3)
+	var ids:Array=[]
+	for k in range(3):
+		var pool:=Main.shuffled_ids([[0,1,3],[10,11,12],[2,4,13]][k],wave,715+k*73)
+		if k==1:
+			var live:=[] 
+			var capped:=[]
+			for offer in pool:
+				var stat_id:=card_id(offer)
+				if Main.equipped_power(stat_id)>=5 or (stat_id==6 and player.dash_period()<=1.2) or (stat_id==7 and player.reset_limit()>=6):
+					capped.append(offer)
+				else: live.append(offer)
+			pool=live+capped
+		ids.append(pool[n%3])
 	if n==0 and boss and Main.capacity<5:
 		ids[2]=6
-	elif n==0 and wave%2==0:
+	elif n==0 and wave%2==0 and Main.pack.has(-1):
 		ids[2]=5
 	return ids
 
@@ -79,8 +90,9 @@ func present(p:Player,round_id:int) -> void:
 	label_at(self,"星光卡铺",0,117,1920,55,GOLD if boss else MINT)
 	balance=label_at(self,"",0,188,1920,26,PAPER)
 	preview=label_at(self,"",0,244,1920,23,MINT)
-	status=label_at(self,"",565,849,790,24,PAPER)
+	status=label_at(self,"",590,849,735,22,PAPER)
 	for btn in [back,next_page]:
+		preload("res://ui/sky.gd").style(btn,false,23,MINT)
 		btn.size=Vector2(240,64)
 		btn.add_theme_font_size_override("font_size",24)
 		add_child(btn)
@@ -128,7 +140,7 @@ func build_page() -> void:
 	elapsed=0.0
 	chosen=-1
 	unlocked=false
-	status.text="每波三选一，购买前可免费换一组"
+	status.text="数字 1–3 选购一张    ·    R 免费换组    ·    Esc 返回"
 	update_balance()
 
 func update_balance() -> void:
@@ -155,11 +167,20 @@ func update_balance() -> void:
 				note="每波连击刷新 +%d 次"%(g+1)
 			else:
 				note="每秒耗能 %.1f%%" % (5-0.5*(g+1)) if c==5 else "%s +%d" % [Main.BONUSES[c],Main.UNITS[c]*(g+1)]
-		label_at(b,top,0,12,392,23,col)
+		label_at(b,"[%d]   "%(i+1)+top,0,12,392,23,col)
+		var hint:="放入快捷栏" if id==5 else "立即扩槽"
+		if c>=0:
+			hint="自动装备" if Main.deck.size()<Main.capacity else "存入收藏"
+			if Main.deck.has(c) and Main.deck.size()>=Main.capacity and Main.grades_for(c)[Main.deck.count(c)-1]<g+1: hint="替换低品质"
+			var total:=0
+			for stack in Main.copies: total+=int(stack[g])
+			if total>=2 and g<4: hint+="   ·   同品质可合成"
+			if (c>=5 and Main.equipped_power(c)>=5) or (c==6 and player.dash_period()<=1.2) or (c==7 and player.reset_limit()>=6) or (c==8 and Main.chest_rate(wave+1)>=0.4): hint="当前已达上限"
+		label_at(b,hint,0,316,392,20,MINT)
 		label_at(b,NAMES[id],0,218,392,37,PAPER)
 		label_at(b,note,0,283,392,27,col)
 		var cost:=fee(id,g)
-		var msg:="购买  ·  %d 金币"%cost
+		var msg:="购买 %d 金   ·   余 %d"%[cost,player.gold-cost]
 		if Main.sold.has(i):
 			msg="已购"
 		elif not Main.sold.is_empty():
@@ -169,7 +190,7 @@ func update_balance() -> void:
 		elif id==6 and Main.capacity>=5:
 			msg="卡槽已满"
 		elif player.gold<cost:
-			msg="不足  ·  %d 金币"%cost
+			msg="%d 金   ·   还差 %d"%[cost,cost-player.gold]
 		label_at(b,msg,0,357,392,25,INK)
 		b.disabled=not unlocked or not msg.begins_with("购买")
 	next_page.disabled=not unlocked or page>=1 or not Main.sold.is_empty()
@@ -217,6 +238,14 @@ func take(i:int) -> void:
 	update_balance()
 	persist(Main.card_note)
 	SoundManager.play_sfx("equip",-8)
+
+func _input(event:InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo or blocked(): return
+	var pick: int=[KEY_1,KEY_2,KEY_3,KEY_R].find(event.keycode)
+	if pick<0: return
+	get_viewport().set_input_as_handled()
+	if pick==3: refresh_page()
+	else: take(pick)
 
 func blocked() -> bool:
 	return get_tree().current_scene.pause_layer.visible or is_queued_for_deletion()

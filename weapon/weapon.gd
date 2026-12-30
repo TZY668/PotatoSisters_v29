@@ -33,7 +33,7 @@ var gun_range := 0.0
 func in_range(foe) -> bool:
 	if not is_instance_valid(foe) or foe.is_queued_for_deletion() or not foe.is_inside_tree():
 		return false
-	var radius := reach if Main.job==1 else 1024.0 if Main.job==0 else 835.0 if Main.job==3 else gun_range*absf(global_scale.x)
+	var radius := reach if Main.job==1 else 1024.0 if Main.job==0 else 780.0 if Main.job==4 else 835.0 if Main.job==3 else gun_range*absf(global_scale.x)
 	var origin:Vector2=player.global_position if Main.job==1 else global_position
 	return origin.distance_squared_to(foe.global_position)<=radius*radius
 
@@ -107,6 +107,8 @@ func refresh_weapon_stats():
 		timer.wait_time = 0.52
 	elif Main.job==3:
 		timer.wait_time=0.84
+	elif Main.job==4:
+		timer.wait_time=0.66
 	else:
 		timer.wait_time = bullet_shoot_time * 0.71 * (1.0 - 0.05 * int(Main.talents[2]) - 0.06 * int(Main.stock.get(6,0)))
 		bullet_hurt *= 1.04
@@ -150,12 +152,13 @@ func attack_base() -> float:
 	if Main.job==0:
 		return 6.0*pow(1.5,rank-1)
 	if Main.job==1:
-		return 3.6*pow(1.5,rank-1)
+		return 3.8*pow(1.5,rank-1)
+	if Main.job==4: return 4.1*pow(1.5,rank-1)
 	if Main.job==3: return 4.8*pow(1.5,rank-1)
 	return bullet_hurt
 
 func weapon_info() -> String:
-	var label:String=["星弓","长剑",get_weapon_config().name,"星杖"][Main.job]
+	var label:String=["星弓","长剑",get_weapon_config().name,"星杖","雷针"][Main.job]
 	var hits:String=" ×%d"%pellet_count if Main.job==2 and pellet_count>1 else ""
 	return "%d   %s  Lv.%d     %.3f 秒     %.2f%s"%[get_index()+1,label,rank,timer.wait_time,Main.outgoing_damage(player,attack_base()),hits]
 
@@ -175,6 +178,9 @@ func _on_timer_timeout():
 		return
 	acquire()
 	if locked==null:
+		return
+	if Main.job==4:
+		chain_lightning()
 		return
 	if Main.job==3:
 		stars_ready=(stars_ready+1)%3
@@ -269,7 +275,7 @@ func _on_timer_timeout():
 func _draw() -> void:
 	if not is_instance_valid(player):
 		return
-	var key:String=["bow","sword",weapon_type,"staff"][Main.job]
+	var key:String=["bow","sword",weapon_type,"staff","volt"][Main.job]
 	var tint:=Color(Main.HUES[clampi(rank,1,5)-1])
 	var sprite:=preload("res://ui/ink.gd").texture(key,tint)
 	var dims:=sprite.get_size()*minf(0.86,19.0/sprite.get_width())
@@ -298,3 +304,38 @@ func _draw() -> void:
 		return
 
 var turn:=1.0
+
+func chain_lightning() -> void:
+	var target:Node2D=locked
+	var origin:=global_position
+	var hit:=[ ]
+	var reach2:=pow(285.0+18*int(Main.talents[2])+26*int(Main.stock.get(9,0)),2)
+	var foes:=get_tree().get_nodes_in_group("enemy")
+	SoundManager.play_sfx("hit",-16,1.42)
+	for hop in range(3):
+		if not is_instance_valid(target) or target.is_queued_for_deletion(): break
+		var end:=target.global_position
+		var bolt:=Line2D.new()
+		bolt.width=8-hop*2
+		bolt.default_color=Color("#97f8ff") if hop!=1 else Color("#ffdf76")
+		bolt.z_index=22
+		for i in range(9):
+			var jitter:=0.0 if i==0 or i==8 else (12.0 if i%2 else -12.0)
+			bolt.add_point(origin.lerp(end,i/8.0)+origin.direction_to(end).orthogonal()*jitter)
+		get_tree().current_scene.add_child(bolt)
+		var fx:=bolt.create_tween()
+		fx.tween_property(bolt,"width",0.0,0.18)
+		fx.tween_callback(bolt.queue_free)
+		hit.append(target)
+		var scale_hit:=1.0 if hop==0 else (0.54 if hop==1 else 0.32)+0.06*Main.relic("storm")
+		target.enemy_hurt(attack_base()*scale_hit,randf()<player.pet_crit_chance)
+		if get_tree().paused or hop==2: break
+		origin=end
+		target=null
+		var best:=reach2
+		for foe in foes:
+			if not is_instance_valid(foe) or foe in hit or foe.is_queued_for_deletion(): continue
+			var d:=origin.distance_squared_to(foe.global_position)
+			if d<best:
+				best=d
+				target=foe

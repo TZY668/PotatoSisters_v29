@@ -106,7 +106,7 @@ static func sprite(id: String, frame: int = 0, tiny: bool = false, role: int = -
 static func dress(img: Image,id: String,role: int,frame: int,bob: int) -> void:
 	var cat := id=="cat"
 	var ink := Color("#261e32")
-	var accents := ["48d8b1","ff7380","ffb546","b48dff"] if cat else ["289c91","ce394b","d68736","956aff"]
+	var accents := ["48d8b1","ff7380","ffb546","b48dff","54eafa"] if cat else ["289c91","ce394b","d68736","956aff","36afdf"]
 	var a := Color(accents[role])
 	var dark := Color("#454365") if cat else Color("#263143")
 	var gold := Color("#ffdb70")
@@ -128,6 +128,9 @@ static func dress(img: Image,id: String,role: int,frame: int,bob: int) -> void:
 				img.fill_rect(Rect2i(x,12+bob,3,1),colors.t)
 		stamp(img,7,18+bob,["xxaaaaaaaaaaxx","xsdxaag gaaxdsx".replace(" ",""),"xsdxdxggxdxdsx",".xxddxssxddxx.","...xddddddx..."],colors)
 	match role:
+		4:
+			stamp(img,4,4+bob,["..xggx........xggx..","..xwgx........xwgx..","...xaaxxxxxxxxaax...","xxxaaccccccccccaaxxx","xaawwaaaxxxxaaawwaax","xawwwgaaxxxxagwwwaax",".xxxxxxx....xxxxxxx."],colors.merged({"c":Color("#71fbff")}))
+			stamp(img,6,18+bob,["xaaaddggggddaaax",".xaaadgggddaaax.","..xxxddgggxxxx..","......gg........"],colors)
 		0:
 			stamp(img,6,5+bob,["...xxxxxxxxxx...","..xaaaaaaaaaax..",".xaaaawaaaaaaax.","xddddddggddddddx","...xxxxggxxxx..."],colors)
 			stamp(img,3,2+bob,["wa....",".wa...","..wa..","..awa.","...agg"],colors)

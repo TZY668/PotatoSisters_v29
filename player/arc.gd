@@ -18,7 +18,7 @@ func angle(i:int) -> float:
 func covers(v:Vector2) -> bool:
 	match job:
 		0: return v.x>=0 and v.x<=radius and absf(v.y)<=stat*0.5
-		1: return v.length()<=radius
+		1,4: return v.length()<=radius
 		3: return v.distance_to(Vector2(radius,0))<=stat
 		2:
 			for i in range(stat):
@@ -27,6 +27,17 @@ func covers(v:Vector2) -> bool:
 	return false
 func _draw() -> void:
 	var t:=clampf((age-0.085)/0.425,0,1)
+	if job==4:
+		var ring:=PackedVector2Array()
+		for i in range(49):
+			ring.append(Vector2.from_angle(TAU*i/48)*radius*(1.0 if i%2==0 else 0.89+0.08*sin(i+age*60)))
+		draw_circle(Vector2.ZERO,radius,Color(0.2,0.86,1,0.19*(1-t)))
+		draw_polyline(ring,Color(0.13,0.74,1,1-t),18)
+		draw_polyline(ring,Color(1,1,0.78,1-t),6)
+		for i in range(8):
+			var v:=Vector2.from_angle(i*PI/4+t)*radius
+			draw_polyline(PackedVector2Array([v*0.18,v*0.59,v.rotated(0.28)*0.5,v]),Color(0.8,1,1,1-t),6)
+		return
 	if job==3:
 		var center:=Vector2(radius,0)
 		var fade:=1.0-t

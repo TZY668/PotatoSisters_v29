@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="马铃薯姐妹Testv1.2"
-config/version="29.0"
+config/version="30.0"
 config/tags=PackedStringArray("毕设")
 run/main_scene="res://ui/main_menu/main_menu.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")

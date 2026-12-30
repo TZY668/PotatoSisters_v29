@@ -24,7 +24,7 @@ func _ready() -> void:
 	spirit=clampi(int(Main.ranks.get_value("menu24","spirit",Main.spirit_id())),0,2)
 	endless=bool(Main.ranks.get_value("menu24","endless",false))
 	hero=clampi(int(Main.ranks.get_value("menu24","hero",hero)),0,1)
-	job=clampi(int(Main.ranks.get_value("menu24","job",job)),0,3)
+	job=clampi(int(Main.ranks.get_value("menu24","job",job)),0,4)
 	mode=clampi(int(Main.ranks.get_value("menu24","mode",mode)),0,2)
 	add_child(board)
 	board.size = Vector2(1920,1080)
@@ -60,7 +60,7 @@ func _button(t: String, y: int, action: Callable, picked: bool = false, x: int =
 	return b
 
 func _portrait(id: int, x: int, y: int, side: int) -> void:
-	var look: int = job if page!=0 or id==hero else (job+1)%4
+	var look: int = job if page!=0 or id==hero else (job+1)%5
 	var art := TextureRect.new()
 	art.texture = preload("res://player/critters.gd").sprite("cat" if id==0 else "dog",0,false,look)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -95,6 +95,9 @@ func _screen(id: int) -> void:
 		n.queue_free()
 	buttons.clear()
 	queue_redraw()
+	if page==10:
+		bulletin()
+		return
 	if page==0:
 		home()
 		return
@@ -109,10 +112,10 @@ func _screen(id: int) -> void:
 	match page:
 		4:
 			_text("可用点数  %d    ·    每项最多 5 级，下一局生效" % Main.points(),150,262,28)
-			for i in range(4):
-				_button(Main.JOBS[i],340,_pick.bind(i),job==i,150+i*202,185)
+			for i in range(Main.JOBS.size()):
+				_button(Main.JOBS[i],340,_pick.bind(i),job==i,150+i*188,172)
 			var values := Main.build(job)
-			var options := ["力量   伤害 +1","活力   生命 +2",["轻步   移速 +25","剑势   范围 +18","速射   间隔 −5%","星爆   半径 +10"][job],"自然恢复   每级 +1 / 10秒","寻宝   宝箱率 +2%"]
+			var options := ["力量   伤害 +1","活力   生命 +2",["轻步   移速 +25","剑势   范围 +18","速射   间隔 −5%","星爆   半径 +10","传导   跳跃距离 +18"][job],"自然恢复   每级 +1 / 10秒","寻宝   宝箱率 +2%"]
 			for i in range(5):
 				_text("%s     %d / 5" % [options[i],values[i]],150,446+82*i,26)
 				_button("−",427+82*i,_adjust.bind(i,-1),false,652,88).disabled = values[i]<=0
@@ -229,7 +232,9 @@ func home() -> void:
 	dispatch()
 	_portrait(0,1006,536,367)
 	_portrait(1,1432,585,334)
-	CampUI.words(board,"V29    /    界桥营地",Rect2(1570,1002,320,52),24,CREAM,true)
+	var unread:=int(Main.ranks.get_value("news","seen",0))<NEWS[0][0]
+	var news:=_button(("新  ·  " if unread else "")+"更新公告   V%d"%NEWS[0][0],947,open_news.bind(0),unread,1378,410)
+	CampUI.style(news,unread,28,CampUI.HONEY)
 	buttons[0].grab_focus()
 
 func setting(key:String,value:int,focus_index:int) -> void:
@@ -250,16 +255,18 @@ const JOB_STORIES = [
 	["界桥的巡林人，能从风声里听出敌人的脚步。","拉开距离，用星弓逐个击破，留好闪避穿过包围。"],
 	["两国交战时守过桥，飞碟来时也没退一步。","沿敌群边缘挥剑，让扇形剑气一次扫中更多敌人。"],
 	["从坠毁的飞碟里，拆出了第一把星火手枪。","绕着敌人不停走位，用密集的连射压住追兵。"],
-	["曾在塔顶为群星取名，如今借星光守护界桥。","蓄满两星，第三击扩大星爆，主目标受 175% 伤害。"]
+	["曾在塔顶为群星取名，如今借星光守护界桥。","蓄满两星，第三击扩大星爆，主目标受 175% 伤害。"],
+	["她从界桥的断线上，接回了两国最后一盏灯。","雷针连锁三敌，右键震退弹幕后能再闪避一次。"]
 ]
 const BADGES = [
 	["...###.....",".....##..##","......####.","......###..",".....##.#..","....##..#..","...##...#..","..##...##..",".##....#...","##....##...",".....##...."],
 	["........###",".......####","......####.",".....####..","....####...","...####....",".#.###.....",".####......","..####.....",".##..#.....","##........."],
 	["...........","..#.....#..",".##########","###########","#########..","..##..#....",".###.##....",".###.......","###........","###........","..........."],
-	[".....#.....","....###....","....###....","...#####...",".#########.","###########","..#######..","...#####...","....###....","....###....",".....#....."]
+	[".....#.....","....###....","....###....","...#####...",".#########.","###########","..#######..","...#####...","....###....","....###....",".....#....."],
+	["......###..",".....###...","....###....","...###.....","..########.","..#######..",".....###...","....###....","...###.....","..##.......",".#........."]
 ]
 func job_story() -> void:
-	var tint:Color=[Color("#85edbf"),Color("#ffab90"),Color("#ffd277"),Color("#c9afff")][job]
+	var tint:Color=[Color("#85edbf"),Color("#ffab90"),Color("#ffd277"),Color("#c9afff"),Color("#72ebff")][job]
 	var box:=CampUI.panel(board,Rect2(989,391,810,102),Color("#262546"),tint)
 	box.name="JobStory"
 	box.get_theme_stylebox("panel").set_corner_radius_all(0)
@@ -283,7 +290,7 @@ func prepare() -> void:
 	section("外观    /    不影响战斗属性",124,374)
 	choices("hero",HEROES,hero,124,418,375)
 	section("职业",124,514)
-	choices("job",Main.JOBS,job,124,558,180)
+	choices("job",Main.JOBS,job,124,558,142)
 	section("难度",124,661)
 	choices("mode",LEVELS,mode,124,708,245)
 	CampUI.words(board,["生命 +4，敌人较慢，受伤保护 0.95 秒。","标准生命与刷怪速度，受伤保护 0.65 秒。","敌人更多，初始伤害 2，受伤保护 0.45 秒。"][mode],Rect2(124,788,775,62),24,CampUI.SOFT)
@@ -303,9 +310,9 @@ func prepare() -> void:
 	CampUI.words(strip,"调整装备   →" if active.is_empty() else active[2]+"   ·   共鸣   →",Rect2(425,0,338,70),23,GOLD,true)
 	_portrait(hero,997,161,220)
 	CampUI.words(board,HEROES[hero]+"    /    "+Main.RANKS[job][Main.rank_for(job)],Rect2(1268,167,541,68),40,GOLD)
-	CampUI.words(board,["星弓   ·   精准单体","长剑   ·   扇形剑气","手枪   ·   连续射击","星杖   ·   范围星爆"][job],Rect2(1270,234,520,42),27)
-	CampUI.words(board,["0.79","0.52","0.156","0.84"][job]+" 秒 / 击     基础伤害 "+["6.00","3.60","1.04","4.80"][job],Rect2(1270,283,536,39),24,CampUI.SOFT)
-	CampUI.words(board,"生命 %d   移速 %d   首领解锁 · %s"%[int([9,14,10,9][job])+(4 if mode==0 else 0)+2*int(Main.build(job)[1])+int(summary[1]),int([515,495,485,470][job])+(25*int(Main.build(job)[2]) if job==0 else 0)+int(summary[2]),Main.ACTIVE_NAMES[job]],Rect2(1270,331,530,40),23,CampUI.SEA)
+	CampUI.words(board,["星弓   ·   精准单体","长剑   ·   扇形剑气","手枪   ·   连续射击","星杖   ·   范围星爆","雷针   ·   三段连锁"][job],Rect2(1270,234,520,42),27)
+	CampUI.words(board,["0.79","0.52","0.156","0.84","0.66"][job]+" 秒 / 击     基础伤害 "+["6.00","3.80","1.04","4.80","4.10"][job],Rect2(1270,283,536,39),24,CampUI.SOFT)
+	CampUI.words(board,"生命 %d   移速 %d   首领解锁 · %s"%[int([9,15,10,10,11][job])+(4 if mode==0 else 0)+2*int(Main.build(job)[1])+int(summary[1]),int([515,505,485,475,490][job])+(25*int(Main.build(job)[2]) if job==0 else 0)+int(summary[2]),Main.ACTIVE_NAMES[job]],Rect2(1270,331,530,40),23,CampUI.SEA)
 	job_story()
 	section("同行星灵",995,501)
 	for i in range(3):
@@ -350,7 +357,7 @@ func saves() -> void:
 		if data.is_empty():
 			CampUI.words(board,"暂无存档",Rect2(x,447,744,117),32,CampUI.SOFT,true)
 		else:
-			var id:=clampi(int(data.get("job",0)),0,3)
+			var id:=clampi(int(data.get("job",0)),0,4)
 			CampUI.icon(board,preload("res://player/critters.gd").sprite("cat" if data.character=="player1" else "dog",0,false,id),Rect2(x+44,435,166,166))
 			var stage:=int(data.next_round) if data.get("resume_direct",false) else maxi(1,int(data.next_round)-1)
 			CampUI.words(board,"第 %d 波%s    /    %s"%[stage,"" if data.get("resume_direct",false) else "结算",Main.JOBS[id]],Rect2(x+243,442,474,55),32,GOLD)
@@ -442,3 +449,32 @@ func depart(resuming:bool) -> void:
 		busy=false
 		_screen(0)
 		_text("战场加载失败，请重新导入工程。",891,455,28)
+
+const NEWS=preload("res://ui/main_menu/news.gd").ENTRIES
+var issue:=0
+func open_news(index:int) -> void:
+	issue=clampi(index,0,NEWS.size()-1)
+	if issue==0:
+		Main.ranks.set_value("news","seen",NEWS[0][0])
+		Main.save_profile()
+	_screen(10)
+
+func bulletin() -> void:
+	var item:Array=NEWS[issue]
+	CampUI.words(board,"界桥邮局    /    更新公告",Rect2(140,50,1100,90),58,GOLD)
+	_button("返回    Esc",55,_back,false,1480,290)
+	var first:=floori(issue/7.0)*7
+	for i in range(first,mini(first+7,NEWS.size())):
+		var b:=_button("V%d    %s"%[NEWS[i][0],NEWS[i][1]],190+94*(i-first),open_news.bind(i),i==issue,140,460)
+		CampUI.style(b,i==issue,26,CampUI.SEA)
+		if i==issue: b.grab_focus()
+	_button("上一页",873,open_news.bind(first-7),false,140,219).disabled=first==0
+	_button("下一页",873,open_news.bind(first+7),false,381,219).disabled=first+7>=NEWS.size()
+	var paper:=CampUI.panel(board,Rect2(642,190,1128,765),Color("#171934"),Color("#706088"))
+	CampUI.words(paper,"西大陆联合通讯      /      第 %02d 期"%item[0],Rect2(68,54,930,50),27,CampUI.SEA)
+	CampUI.words(paper,item[1],Rect2(66,117,900,92),54,GOLD)
+	CampUI.icon(paper,preload("res://ui/ink.gd").texture("volt"),Rect2(876,74,166,106))
+	for j in range(2,item.size()):
+		CampUI.words(paper,"%02d"%(j-1),Rect2(68,248+75*(j-2),61,59),24,CampUI.SEA)
+		CampUI.words(paper,item[j],Rect2(134,248+75*(j-2),960,59),27,CREAM)
+	CampUI.words(paper,"V%d    /    天外来客                      点击左侧版本查看往期公告"%item[0],Rect2(68,667,1010,60),24,CampUI.SOFT)

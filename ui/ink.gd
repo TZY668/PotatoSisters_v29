@@ -2,6 +2,7 @@ extends RefCounted
 
 const PALETTE={"x":"12152c","d":"35385b","s":"7183a6","w":"fff7dc","o":"e48946","g":"ffcf6c","r":"f6545b","p":"b08152","i":"6fb8de","t":"43a68a","m":"a0e983","c":"72ffee"}
 const ART={
+"volt":["............xx....","..........xxcx....",".........xgcxxxx..","...xxxxxxgwwcccgxx","xxxsaaaaaxgggxxxx.","xggwwwwwgcgcx.....","xxxdssssxccx......","...xxxxxxcx.......","........xx........"],
 "bag":[".....xxxxxx.....","....xoggggox....","..xxxoxxxxoxxx..",".xggggggggggggx.",".xowwwwwwwwwgox.","xoggggggggggggox","xodoooooooooodox","xooxxxxxxxxxxoox","xooxggggggggxoox","xooxoooagoooxoox","xooxoooaaoooxoox","xooxooooooooxoox",".xoxxxxxxxxxxox.",".xddddddddddddx.","..xxxxxxxxxxxx.."],
 "staff":["..................xxx....","................xxgagxx..","...............xgaawaagx.","...............xawwcwwax.","xxxxxxxxxxxxxxxxaacccaax.","xggddgaagggddggxawwcwwax.","xxxxxxxxxxxxxxxxgaawaagx.","................xxgagxx..","..................xxx...."],
 "map":[

@@ -39,3 +39,7 @@ func _draw() -> void:
 		3:
 			draw_set_transform(Vector2(8,4+bob),-0.9+0.12*sin(clock*2))
 			draw_texture_rect(preload("res://ui/ink.gd").texture("staff",Color("#ba91ff")),Rect2(-8,-3,18,7),false)
+
+		4:
+			draw_set_transform(Vector2(9,4+bob),-0.84+0.16*sin(clock*3))
+			draw_texture_rect(preload("res://ui/ink.gd").texture("volt"),Rect2(-8,-4,17,9),false)

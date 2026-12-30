@@ -239,6 +239,8 @@ func sync_hud() -> void:
 	$TimeMeter.folded=folds[0]
 	$TimeMeter.queue_redraw()
 	$Armament.visible=true
+	$Armament.fit(folds[0],folds[1])
+	if folds[1] and not folds[0]: controls[1].position.x=252
 	$Tempo.visible=not folds[2]
 	effect.visible=not folds[2]
 	for i in range(slots.size()): slots[i].visible=not folds[2] and i<Main.pack.size()

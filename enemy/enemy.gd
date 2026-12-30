@@ -109,7 +109,12 @@ func _add_variant_silhouette() -> void:
 	art.play("default")
 	art.frame = randi_range(0,5)
 
+var flash_remaining:=0.0
 func _process(delta: float) -> void:
+	if flash_remaining>0:
+		flash_remaining=maxf(0,flash_remaining-delta)
+		if flash_remaining<=0:
+			$AnimatedSprite2D.material.set_shader_parameter("flash_opacity",0)
 	if target == null or not is_instance_valid(target):
 		return
 	if stagger>0:
@@ -208,9 +213,7 @@ func enemy_dead():
 
 func enemy_flash():
 	$AnimatedSprite2D.material.set_shader_parameter("flash_opacity", 1)
-	await get_tree().create_timer(0.1, false).timeout
-	if is_instance_valid(self):
-		$AnimatedSprite2D.material.set_shader_parameter("flash_opacity", 0)
+	flash_remaining=0.1
 
 var cast_delay := 1.15
 var warning := 0.0

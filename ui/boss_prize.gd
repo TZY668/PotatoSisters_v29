@@ -3,6 +3,7 @@ signal accepted(note:String)
 const GRADES=["精良","稀有","史诗","传说"]
 const TINT=["79e9ad","73caff","cba2ff","ffd26d"]
 const DATA={
+	"storm":["导雷铜环","巡雷师专属","两段连锁各增加 6% 基础伤害",2],
 	"orbit":["彗尾星砂","星术师专属","星杖爆炸半径 +24",3],
 	"pace":["云绒短靴","闪避","闪避冷却缩短 0.2 秒",2],
 	"rush":["风筝丝带","机动","每波开场疾跑 +2 秒",3],
@@ -58,7 +59,7 @@ func text_at(parent:Control,value:String,y:int,sz:int,col:Color) -> Label:
 	return l
 
 func build_options() -> Array:
-	var kit:String=["wind","moon","pierce","orbit"][Main.job]
+	var kit:String=["wind","moon","pierce","orbit","storm"][Main.job]
 	var pool:=["edge","wide","life","power","pace","rush","salve","coil","drift","shield","rescue","ignite","frost","tempo","luck23"]
 	if Main.skill_level()<5: pool.append("mastery")
 	if not Main.foresight(): pool.append("sight")
@@ -71,13 +72,18 @@ func build_options() -> Array:
 		if Main.relic(entry)>=3: pool.erase(entry)
 	if player.dash_period()<=1.2: pool.erase("pace")
 	if Main.chest_rate(wave+1)>=0.4: pool.erase("luck23")
+	# Shuffle within distinct roles. Each lane always has one uncapped fallback.
+	var lanes:=[["power","weapon","extra",kit,"ignite"],["life","pace","ward","shield","salve","rescue","frost"],["edge","mastery","wide","swift","sight","rush","coil","tempo","drift","luck23"]]
 	var types:Array=[]
-	var bag:Array=range(pool.size())
-	for key in ["mastery",kit,"extra","weapon"]:
-		if key in pool: bag.append_array([pool.find(key),pool.find(key)])
-	for index in Main.shuffled_ids(bag,wave,301):
-		if not types.has(pool[index]): types.append(pool[index])
-		if types.size()==3: break
+	for lane in range(3):
+		var eligible:Array=[]
+		for key in lanes[lane]:
+			if pool.has(key): eligible.append(key)
+		var order:=Main.shuffled_ids(range(eligible.size()),wave,341+lane)
+		var chosen:String=eligible[order[0]]
+		if eligible.size()>1 and Main.relics.get("previous_lane_"+str(lane),"")==chosen:
+			chosen=eligible[order[1]]
+		types.append(chosen)
 	var grades:=Main.shuffled_ids([0,1,2] if wave<10 else [1,2,3],wave,303)
 	var result: Array=[]
 	for i in range(3):
@@ -87,14 +93,16 @@ func build_options() -> Array:
 		var desc:String=DATA[key][2]
 		if key=="mastery":
 			var lv:=maxi(Main.skill_level(),1)
-			desc="%s %d → %d    威力 %d%% → %d%%\n冷却 %.2f → %.2f 秒"%[["箭宽","半径","弹束","半径"][Main.job],Main.skill_stat(lv),Main.skill_stat(lv+1),100+20*(lv-1),100+20*lv,Main.skill_cd(lv),Main.skill_cd(lv+1)]
+			desc="%s %d → %d    威力 %d%% → %d%%\n冷却 %.2f → %.2f 秒"%[["箭宽","半径","弹束","半径","半径"][Main.job],Main.skill_stat(lv),Main.skill_stat(lv+1),100+20*(lv-1),100+20*lv,Main.skill_cd(lv),Main.skill_cd(lv+1)]
 		if key=="life":
 			amount*=3
 		if key in ["life","power","edge"]:
 			desc=desc % amount
 		if key=="ward":
 			desc="施放后保护 %.2f 秒" % (0.6+0.15*Main.relic("ward"))
-		result.append({"id":key,"grade":grade,"amount":amount,"desc":desc})
+		var coins:=3*(grade+1)
+		if key in ["rush","salve","rescue","frost","tempo","sight","coil"]: coins+=6
+		result.append({"coins":coins,"id":key,"grade":grade,"amount":amount,"desc":desc})
 	return result
 
 func _ready() -> void:
@@ -129,7 +137,7 @@ func _ready() -> void:
 		board.add_child(b)
 		tiles.append(b)
 		b.pressed.connect(take.bind(i))
-		text_at(b,GRADES[entry.grade]+"   /   "+data[1],32,25,tint)
+		text_at(b,["进攻","生存","技巧"][i]+"   ·   "+GRADES[entry.grade]+"   /   "+data[1],32,25,tint)
 		var im:=Image.create(9,9,false,Image.FORMAT_RGBA8)
 		preload("res://player/critters.gd").stamp(im,0,0,ICONS[data[3]],{"w":Color.WHITE,"g":Color("#ffdf9d"),"a":tint,"b":tint.darkened(0.4)})
 		var art:=TextureRect.new()
@@ -151,7 +159,7 @@ func _ready() -> void:
 		else:
 			text_at(b,data[0],269,39,Color("#fff5de"))
 			text_at(b,entry.desc,338,25,tint)
-		text_at(b,"附赠 %d 金币   ·   选择" % (3*(entry.grade+1)),413,24,Color("#ffdf9d"))
+		text_at(b,"附赠 %d 金币   ·   选择" % entry.coins,413,24,Color("#ffdf9d"))
 	text_at(board,"免费选择一件  ·  品质越高，附赠金币越多  ·  数字键 1 / 2 / 3 或点击选择",862,25,Color("#c5c9ea"))
 	SoundManager.play_sfx("charge",-11)
 
@@ -199,6 +207,7 @@ func take(i:int) -> void:
 	var key:String=entry.id
 	var amount:int=entry.amount
 	Main.reward_due=0
+	for slot in range(3): Main.relics["previous_lane_"+str(slot)]=options[slot].id
 	match key:
 		"life":
 			player.max_hp+=amount
@@ -213,7 +222,7 @@ func take(i:int) -> void:
 		_:
 			Main.relics[key]=Main.relic(key)+(amount if key=="edge" else 1)
 	player.now_weapons.refresh_weapon_level()
-	player.gold+=3*(entry.grade+1)
+	player.gold+=entry.coins
 	note=GRADES[entry.grade]+" · "+DATA[key][0]
 	if key=="mastery": note=Main.ACTIVE_NAMES[Main.job]+" Lv.%d"%Main.skill_level()
 	Main.reward_history.append(note)

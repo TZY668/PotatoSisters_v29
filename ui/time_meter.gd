@@ -87,7 +87,7 @@ func _draw() -> void:
 	text_at(Vector2(128,386),"%.1f%%   ·   每秒消耗 %.1f%%"%[Main.energy,Main.drain_rate()] if Main.energy>0 else "使用「武士-零」补充能量",17,Color("#d4d7ed"),290)
 	var state:String="击败首领解锁" if not Main.active_ready() else ("就绪" if hero.arc_cd<=0 else "%.1f 秒"%hero.arc_cd)
 	Ink.plate(self,Rect2(34,401,411,46),Color("#615978"))
-	var accent:=Color(["65ffce","ff90b2","ffce72","d7acff"][Main.job])
+	var accent:=Color(["65ffce","ff90b2","ffce72","d7acff","5feaff"][Main.job])
 	draw_texture_rect_region(hero.POSES[Main.job],Rect2(40,403,42,42),Rect2(224,16,32,32))
 	text_at(Vector2(87,432),"右键 "+Main.ACTIVE_NAMES[Main.job]+(" Lv.%d"%Main.skill_level() if Main.active_ready() else ""),20,accent,208)
 	if Main.active_ready():

@@ -20,8 +20,8 @@ var sold:Array=[]
 var upgrade_page:=0
 var copies:Array=[]
 var star_bonus:=0
-const ACTIVE_NAMES=["穿云箭","满月斩","霰星齐射","星陨结界"]
-const ACTIVE_HELP=["直线贯穿并清弹","环形斩击并清弹","七束扇形火力并清弹","指向落星，范围伤害并清弹"]
+const ACTIVE_NAMES=["穿云箭","满月斩","霰星齐射","星陨结界","雷霆回路"]
+const ACTIVE_HELP=["直线贯穿并清弹","环形斩击并清弹","七束扇形火力并清弹","指向落星，范围伤害并清弹","环形清弹并重置闪避"]
 func active_ready() -> bool:
 	return debug_skill or last_reward_round>=5
 
@@ -138,8 +138,8 @@ const WEAPON_TYPE_CONFIG = {
 
 # Called when the node enters the scene tree for the first time.
 func _ready():
-	get_window().title="马铃薯姐妹 · 天外来客  V29"
-	print("Tianwai V29 | ",ProjectSettings.globalize_path("res://project.godot"))
+	get_window().title="马铃薯姐妹 · 天外来客  V30"
+	print("Tianwai V30 | ",ProjectSettings.globalize_path("res://project.godot"))
 	ranks.load(PROFILE)
 	if copies.is_empty():
 		init_copies()
@@ -171,8 +171,9 @@ func get_difficulty_name() -> String:
 func outgoing_damage(hero:Player,base:float) -> float:
 	var flat_scale:=1.0/(1.0+0.22*maxi(0,int(hero.weapon_count)-1))
 	# Fast weapons used to multiply each point of flat damage on every pellet.
-	if job==2: flat_scale*=0.34
-	elif job==1: flat_scale*=0.86
+	if job==2: flat_scale*=0.30
+	elif job==4: flat_scale*=0.68
+	elif job==1: flat_scale*=0.91
 	var raw:float=(base+hero.basic_hurt*flat_scale)*hero.basic_hurt_multiple*hero.pet_damage_multiplier
 	return raw
 
@@ -276,7 +277,7 @@ func load_saved_game() -> bool:
 	endless=bool(pending_save.get("endless",true))
 	path_id=clampi(int(pending_save.get("path_id",-1)),-1,3)
 	path_end=int(pending_save.get("path_end",0))
-	job = clampi(int(pending_save.get("job", 0)), 0, 3)
+	job = clampi(int(pending_save.get("job", 0)), 0, 4)
 	run_rank = clampi(int(pending_save.get("rank", 0)), 0, 2)
 	settled = false
 	pack = pending_save.get("pack",[-1,-1,-1]).duplicate()
@@ -394,9 +395,9 @@ var run_rank: int = 0
 var stock: Dictionary = {}
 var pet_ticket: bool = false
 var pet_levels: Dictionary = {}
-const JOBS = ["游侠", "剑士", "枪手","星术师"]
+const JOBS = ["游侠", "剑士", "枪手","星术师","巡雷师"]
 const MAPS = ["苔原营地","冰晶峡谷","赤沙遗迹","月光林地","樱风庭院","潮汐灯港","熔火炉心","幻莲星池"]
-const RANKS = [["游侠", "巡林者", "星弦猎手"], ["剑士", "剑卫", "破晓剑圣"], ["枪手", "疾风射手", "星火枪王"],["星术师","观星使","繁星贤者"]]
+const RANKS = [["游侠", "巡林者", "星弦猎手"], ["剑士", "剑卫", "破晓剑圣"], ["枪手", "疾风射手", "星火枪王"],["星术师","观星使","繁星贤者"],["巡雷师","引雷使","雷霆守望者"]]
 const PROFILE = "user://careers.cfg"
 
 var pack: Array = [-1,-1,-1]
@@ -727,10 +728,10 @@ func skill_level() -> int:
 	return 1+clampi(relic("mastery"),0,4) if active_ready() else 0
 
 func skill_stat(rank:int) -> int:
-	return int([128,380+35*relic("wide"),7,268][job])+int([24,32,2,28][job])*maxi(0,rank-1)
+	return int([128,380+35*relic("wide"),7,268,360+35*relic("wide")][job])+int([24,32,2,28,30][job])*maxi(0,rank-1)
 
 func skill_cd(rank:int) -> float:
-	return maxf(2.5,float([6.0,5.5,7.0,6.5][job])-0.5*relic("swift")-0.25*maxi(0,rank-1)-(0.55 if tarot.has(13) and tarot.has(20) else 0.0))
+	return maxf(2.5,float([6.0,5.5,7.0,6.5,8.0][job])-0.5*relic("swift")-0.25*maxi(0,rank-1)-(0.55 if tarot.has(13) and tarot.has(20) else 0.0))
 
 const SPIRITS=["闪电团","雪绒鸟","烤栗熊"]
 const STINT=["ffda68","8ce8ff","ff9778"]
