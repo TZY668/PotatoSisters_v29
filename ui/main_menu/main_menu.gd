@@ -288,7 +288,7 @@ const JOB_STORIES = [
 	["从坠毁的飞碟里，拆出了第一把星火手枪。","绕着敌人不停走位，用密集的连射压住追兵。"],
 	["曾在塔顶为群星取名，如今借星光守护界桥。","蓄满两星，第三击扩大星爆，主目标受 175% 伤害。"],
 	["她从界桥的断线上，接回了两国最后一盏灯。","雷针连锁三敌，右键震退弹幕后能再闪避一次。"],
-	["御剑第三击穿阵。击杀、闪避和吐纳积攒剑意。","满 100 按 E 开万剑归宗。渡三劫，选法宝，定归途。"]
+	["御剑第三击穿阵。击杀、闪避和吐纳积攒剑意。","满百按 E 开剑阵。结算进修行院种灵根、破境。"]
 ]
 const BADGES = [
 	["...###.....",".....##..##","......####.","......###..",".....##.#..","....##..#..","...##...#..","..##...##..",".##....#...","##....##...",".....##...."],
@@ -395,7 +395,7 @@ func saves() -> void:
 			var id:=clampi(int(data.get("job",0)),0,Main.JOBS.size()-1)
 			var direct:=bool(data.get("resume_direct",false))
 			var stage:=maxi(1,int(data.next_round)-(0 if direct else 1))
-			label="%s  ·  %s  ·  %s\n第 %d 波%s    /    等级 %d\n生命 %d / %d    ·    金币 %d"%[HEROES[0 if data.character=="player1" else 1],Main.JOBS[id],LEVELS[maxi(0,MODES.find(data.difficulty))],stage,"" if direct else "结算",data.level,data.now_hp,data.max_hp,data.gold]
+			label="%s  ·  %s  ·  %s\n第 %d 波%s    /    %s\n生命 %d / %d    ·    %s %d"%[HEROES[0 if data.character=="player1" else 1],Main.JOBS[id],LEVELS[maxi(0,MODES.find(data.difficulty))],stage,"" if direct else "结算",Main.saved_title(data),data.now_hp,data.max_hp,"灵石" if id==5 else "金币",int(data.gold)+(int(data.get("relics",{}).get("stone",0)) if id==5 else 0)]
 		CampUI.words(board,label,Rect2(x+10,405,520,190),28,CREAM,true)
 		var action:="回到战场"
 		if fresh: action="在此开始" if data.is_empty() else "确认覆盖" if overwrite==n else "替换存档"
@@ -425,10 +425,10 @@ func dispatch() -> void:
 		excerpt="天亮了。桥的两头，各立着半块界碑。\n两边刻着同一份名单。"
 	if not data.is_empty() and int(data.get("job",0))==5:
 		title="仙传 · "+["借月","照影","问心","还山"][chapter]
-		excerpt=["山中借月三百年。\n今晚，照夜剑要去还一笔旧账。","破碗沿上，一道旧痕。\n照夜绕了三圈，不肯再走。","桥有两座。只有一座桥上，\n推车的人在发抖。","天门已开。\n一念登天，一念渡人。"][chapter]
+		excerpt=["山灯昨天就拆了。\n今晚，谁在给船领路？","灯号换了两次。\n云里的灯也跟着换了两次。","河上多了一座桥。\n船头垂下两根一模一样的绳子。","照夜剑飞回来了。\n剑刃上缺了一角。"][chapter]
 	elif job==5 and wave==0:
 		title="仙传 · 借月还山"
-		excerpt="仙人曾向桥头卖面的婆婆\n借过一轮月亮。"
+		excerpt="昨夜拆下的山灯，今晚又亮了。\n它正领着一船伤员驶向乱石滩。"
 	var panel:=CampUI.panel(board,Rect2(905,87,899,338),Color("#15162ee8"),Color("#837099"))
 	panel.name="Dispatch"
 	CampUI.icon(panel,preload("res://ui/ink.gd").texture("map"),Rect2(42,29,66,66))
@@ -533,8 +533,8 @@ func moon_hall() -> void:
 	var heading:=CampUI.words(slate,"借月还山",Rect2(48,112,660,164),113,CampUI.HONEY)
 	heading.add_theme_constant_override("outline_size",7)
 	heading.add_theme_color_override("font_outline_color",Color("#5b3827"))
-	CampUI.words(slate,"三百年前，有人向桥头的婆婆借了轮月亮。\n今夜，照夜剑出鞘，来还一碗人间灯火。",Rect2(58,291,651,111),29,CREAM)
-	CampUI.words(slate,"御剑    /    每第三剑穿透敌阵\n渡劫    /    三次择宝，最后一劫决定归途\n归宗    /    剑意满按 E，或点战场上方剑意条",Rect2(58,425,662,170),26,CampUI.SEA)
+	CampUI.words(slate,"昨夜，照夜剑主亲手拆下了山灯。\n今夜，那盏灯正领着一船人驶向乱石滩。",Rect2(58,291,651,111),29,CREAM)
+	CampUI.words(slate,"御剑    /    每第三剑穿透敌阵\n修行    /    十层可破境，十二层铸就无瑕道基\n归宗    /    剑意满按 E，或点战场上方剑意条",Rect2(58,425,662,170),26,CampUI.SEA)
 	var start:=_button("执剑入世     →",702,start_xian,true,140,630)
 	CampUI.style(start,true,33,CampUI.HONEY)
 	for i in range(3):

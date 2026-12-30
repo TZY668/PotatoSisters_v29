@@ -38,6 +38,13 @@ func _ready():
 	add_child(preload("res://ui/radar.gd").new())
 	add_child(preload("res://ui/armament.gd").new())
 	player = get_tree().get_first_node_in_group("player")
+	if Main.job==Main.XIAN:
+		exp_value_bar.get_parent().get_node("Label").text="修为"
+		var info:Label=exp_value_bar.get_node("Label")
+		info.offset_left=-260
+		info.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		info.add_theme_font_size_override("font_size",24)
+		gold.get_node("Control/Sprite2D").texture=preload("res://ui/ink.gd").texture("crystal")
 	init_round()
 	pet_hint = Label.new()
 	pet_hint.position = Vector2(32, 248)
@@ -152,9 +159,9 @@ func _process(delta):
 	
 	exp_value_bar.max_value = player.max_exp
 	exp_value_bar.value = player.now_exp
-	exp_value_bar.get_node("Label").text = "LV." + str(player.level)
+	exp_value_bar.get_node("Label").text = ("%s  %d/%d"%[Main.realm_title(),player.now_exp,player.max_exp]) if Main.job==5 else "LV." + str(player.level)
 	
-	gold.text = str(player.gold)
+	gold.text = str(player.gold)+(" 灵石" if Main.job==5 else "")
 	pet_hint.text = Main.mode_label()+"  ·  "+"%s  /  %s  /  %s  ·  ESC 商店" % [(Main.PATH_NAMES[Main.path_id]+" · "+Main.MAPS[Main.region(now_round_num)] if Main.path_for(now_round_num)>=0 else Main.MAPS[Main.region(now_round_num)]), Main.RANKS[Main.job][Main.run_rank], Main.get_pet_config(player.pet_id)["name"]+(" Lv.%d" % Main.pet_level(player.pet_id) if player.pet_id!="none" else "")]
 	pass
 

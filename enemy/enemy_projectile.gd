@@ -18,7 +18,6 @@ func _process(delta: float) -> void:
 	lifetime -= delta
 	if lifetime <= 0.0:
 		queue_free()
-	queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(-13,-9,26,18),Color("#240f36"))

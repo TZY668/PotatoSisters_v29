@@ -310,6 +310,7 @@ func open_round_reward_panel():
 		var wave: int = int(game_ui.now_round_num)
 		var map_locked:=Main.stat("wave")<3
 		if Main.grant_wave_reward(player, wave):
+			Main.settle_dao(wave,expedition.clean,player)
 			Main.advance_score(wave,expedition.clean,rescue.won)
 			rescue.settle()
 			if map_locked and wave>=3:
@@ -322,7 +323,7 @@ func open_round_reward_panel():
 	expedition.end()
 	$scene_update.init()
 	if now_enemies.hunted:
-		$scene_update.summary.text = "王冠挑战完成  +10 金币   ·   最高 %d 连击" % player.combo_best
+		$scene_update.summary.text = Main.money("王冠挑战完成  +10 金币   ·   最高 %d 连击") % player.combo_best
 	if $scene_update.has_meta("map_unlocked"):
 		$scene_update.remove_meta("map_unlocked")
 		$scene_update.summary.text+="    ·    旅人·界桥绘卷已解锁，下波按 M 收展地图"
@@ -545,10 +546,10 @@ func update_deck_label() -> void:
 	var cat:bool=Main.selected_character=="player1"
 	CampUI.icon(dossier,preload("res://player/critters.gd").sprite("cat" if cat else "dog",0,false,Main.job),Rect2(28,141,166,166))
 	CampUI.words(dossier,("橘猫" if cat else "田园犬")+"   /   "+Main.JOBS[Main.job],Rect2(208,154,320,44),29,CampUI.HONEY)
-	CampUI.words(dossier,"生命  %d / %d     Lv.%d"%[player.now_hp,player.max_hp,player.level],Rect2(208,209,320,40),24)
+	CampUI.words(dossier,"生命 %d/%d   %s"%[player.now_hp,player.max_hp,Main.realm_title() if Main.job==5 else "Lv.%d"%player.level],Rect2(208,209,320,40),24)
 	CampUI.panel(dossier,Rect2(209,263,292,16),Color("#443356"),Color("#443356"))
 	CampUI.panel(dossier,Rect2(209,263,maxf(6,292.0*player.now_hp/maxi(1,player.max_hp)),16),Color("#ff8991"),Color("#ff8991"))
-	CampUI.words(dossier,"金币  %d     战绩  %d"%[player.gold,Main.relic("points22")],Rect2(34,312,485,48),26)
+	CampUI.words(dossier,Main.money("金币  %d     战绩  %d")%[player.gold,Main.relic("points22")],Rect2(34,312,485,48),26)
 	CampUI.words(dossier,"出战卡槽      %d / %d"%[Main.deck.size(),Main.capacity],Rect2(34,397,480,42),26,CampUI.SEA)
 	var seen:Dictionary={}
 	for i in range(5):
@@ -575,7 +576,7 @@ func update_deck_label() -> void:
 		var tid:int=Main.tarot[i] if i<Main.tarot.size() else 23
 		var pic:=CampUI.icon(dossier,tarot_ui.icon(tid),Rect2(32+66*i,750,54,81))
 		pic.mouse_filter=Control.MOUSE_FILTER_STOP
-		pic.tooltip_text=tarot_ui.NAMES[tid]+"  ·  "+tarot_ui.TRAITS[tid] if tid<23 else "空位"
+		pic.tooltip_text=tarot_ui.NAMES[tid]+"  ·  "+Main.money(tarot_ui.TRAITS[tid]) if tid<23 else "空位"
 	CampUI.words(dossier,"本局塔罗  %d / 3"%Main.tarot.size(),Rect2(248,750,278,38),22,CampUI.SEA)
 	var link:=CampUI.words(dossier,"无共鸣" if active.is_empty() else active[2]+"  ·  已生效",Rect2(248,790,285,40),21,CampUI.HONEY)
 	if not active.is_empty():
@@ -641,7 +642,7 @@ func _build_pause_menu() -> void:
 	arsenal.position=Vector2(1266,111)
 	arsenal.add_child(readout)
 	var settings:=CampUI.panel(pause_shade,Rect2(1266,697,578,272))
-	CampUI.words(settings,"界面显示",Rect2(28,13,212,58),28,CampUI.SEA)
+	CampUI.words(settings,"" if Main.mobile_lite else "界面显示",Rect2(28,13,212,58),28,CampUI.SEA)
 	var shake:=Button.new()
 	shake.name="Shake"
 	shake.position=Vector2(267,14)
@@ -653,6 +654,19 @@ func _build_pause_menu() -> void:
 		shake.text="震屏   ·   "+["关闭","轻微","标准","强烈"][Main.shake_level()]
 		Main.save_profile())
 	settings.add_child(shake)
+	if Main.mobile_lite:
+		var cap:=Button.new()
+		cap.name="FrameCap"
+		cap.position=Vector2(23,14)
+		cap.size=Vector2(231,54)
+		CampUI.style(cap,false,21,CampUI.HONEY)
+		cap.text="帧率上限   %d"%Engine.max_fps
+		cap.pressed.connect(func():
+			Engine.max_fps=30 if Engine.max_fps==60 else 60
+			Main.ranks.set_value("settings","battery34",Engine.max_fps==30)
+			Main.save_profile()
+			cap.text="帧率上限   %d"%Engine.max_fps)
+		settings.add_child(cap)
 	for i in range(3):
 		var b:=Button.new()
 		b.position=Vector2(26+178*i,85)
@@ -961,7 +975,7 @@ func _refresh_pet_shop() -> void:
 	album.queue_redraw()
 	expand_btn.visible = deck_mode
 	expand_btn.disabled = Main.capacity>=5 or player.gold<Main.expand_price()
-	expand_btn.text = "卡槽已达上限" if Main.capacity>=5 else "扩槽芯片   ·   %d 金币    /    增加 1 格" % Main.expand_price()
+	expand_btn.text = "卡槽已达上限" if Main.capacity>=5 else Main.money("扩槽芯片   ·   %d 金币    /    增加 1 格") % Main.expand_price()
 	tabs.get_child(3).disabled = deck_mode
 	tabs.visible = not pets_mode
 	supplies.disabled = not $scene_update.visible or is_instance_valid($scene_update.station)
@@ -976,12 +990,12 @@ func _refresh_pet_shop() -> void:
 			tab.add_theme_color_override("font_disabled_color",CampUI.SEA)
 			tab.get_theme_stylebox("disabled").border_color=CampUI.SEA
 	shop_panel.get_child(0).get_child(0).text = ["战备商店  /  饰品","战备商店  /  随身补给","","星光卡册  /  配装"][active_tab]
-	game_ui.gold.text=str(player.gold)
+	game_ui.gold.text=str(player.gold)+(" 灵石" if Main.job==5 else "")
 	shop_gold.add_theme_color_override("font_color",CampUI.HONEY)
-	shop_gold.text = "%s    /    第 %d 波    /    %d 金币" % [Main.JOBS[Main.job],game_ui.now_round_num,player.gold]
+	shop_gold.text = Main.money("%s    /    第 %d 波    /    %d 金币") % [Main.JOBS[Main.job],game_ui.now_round_num,player.gold]
 	var switch_now:=Main.auto_pet() or Main.selected_pet=="none"
 	var pet_note:="首领奖励 · 招募或升级一次，选中后立即出战" if switch_now else "首领奖励 · 招募或升级一次，保留当前出战伙伴。可在 Esc 设置中开启自动切换。"
-	shop_status.text = (pet_note if Main.pet_ticket else "击败首领可招募或升级伙伴。平时可免费切换，只有出战伙伴生效。") if pets_mode else "← → 切换分类    ·    同款每件加价 4 金，每两波另加 1 金。"
+	shop_status.text = (pet_note if Main.pet_ticket else "击败首领可招募或升级伙伴。平时可免费切换，只有出战伙伴生效。") if pets_mode else Main.money("← → 切换分类    ·    同款每件加价 4 金币，每两波另加 1 金币。")
 	if goods_mode:
 		shop_status.text = "← → 切换分类    ·    快捷栏 %d / %d    ·    战斗中按数字键使用" % [Main.pack.size()-Main.pack.count(-1),Main.pack.size()]
 	if deck_mode:
@@ -1012,7 +1026,7 @@ func _refresh_pet_shop() -> void:
 			var power:=Main.equipped_power(n)
 			row[1].text=Main.TITLES[n]+"   已装备 %d / 持有 %d"%[count,owned.size()]
 			if n<5:
-				row[2].text="%s +%d"%[Main.BONUSES[n],power*Main.UNITS[n]]
+				row[2].text="%s +%d"%[Main.money(Main.BONUSES[n]),power*Main.UNITS[n]]
 			elif n==5:
 				row[2].text="每秒消耗 %.1f%%    ·    最低 2.5%%"%Main.drain_rate()
 			elif n==6:
@@ -1047,7 +1061,7 @@ func _refresh_pet_shop() -> void:
 			var i: int = n if n < 4 else (7 if n==5 else ([4,5,6,8,9,10][Main.job]))
 			var count: int = Main.stock.get(i,0)
 			row[1].text = "%s    ×%d" % [ITEMS[i][0],count]
-			row[2].text = ITEMS[i][1]
+			row[2].text = Main.money(ITEMS[i][1])
 			var capped: bool = i >= 4 and count >= 5
 			btn.disabled = capped or player.gold < price(i)
 			if i<4:
@@ -1059,7 +1073,7 @@ func _refresh_pet_shop() -> void:
 func quote_item(btn:Button,fee:int) -> void:
 	var after:int=player.gold-fee
 	btn.disabled=after<0
-	btn.text="%d 金  ·  余 %d"%[fee,after] if after>=0 else "%d 金  ·  差 %d"%[fee,-after]
+	btn.text=Main.money("%d 金  ·  余 %d")%[fee,after] if after>=0 else Main.money("%d 金  ·  差 %d")%[fee,-after]
 	CampUI.style(btn,after>=0,21,CampUI.SEA)
 
 func unequip_one(id:int) -> void:
@@ -1110,7 +1124,7 @@ func _select_row(id: String) -> void:
 		_refresh_pet_shop()
 		if not deck_mode:
 			var title:String=shop_rows[id][1].text.split("    ")[0]
-			shop_status.text="已购  ·  %s     /     余额 %d 金     /     ← → 切换分类"%[title,player.gold]
+			shop_status.text=Main.money("已购  ·  %s     /     余额 %d 金     /     ← → 切换分类")%[title,player.gold]
 	_save_from_pause()
 	if pets_mode and not Main.pet_ticket:
 		_close_pet_shop()

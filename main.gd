@@ -143,13 +143,14 @@ const WEAPON_TYPE_CONFIG = {
 var mobile_lite:bool=OS.has_feature("mobile") or "--mobile-test" in OS.get_cmdline_user_args()
 func _ready():
 	if mobile_lite:
-		Engine.max_fps=30
+		Engine.max_fps=60
 		get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
 		get_window().content_scale_size=Vector2i(1280,720)
 		get_window().content_scale_factor=2.0/3.0
-	get_window().title="马铃薯姐妹 · 天外来客  V32"
-	print("Tianwai V32 | ",ProjectSettings.globalize_path("res://project.godot"))
+	get_window().title="马铃薯姐妹 · 天外来客  V34"
+	print("Tianwai V34 | ",ProjectSettings.globalize_path("res://project.godot"))
 	ranks.load(PROFILE)
+	if mobile_lite and ranks.get_value("settings","battery34",false): Engine.max_fps=30
 	if copies.is_empty():
 		init_copies()
 	if not ranks.has_section_key("progress","points"):
@@ -356,6 +357,13 @@ func load_saved_game() -> bool:
 	card_note = str(pending_save.get("card_note", ""))
 	card_saved = true
 	last_reward_round = int(pending_save.get("last_reward_round", 0))
+	init_dao(last_reward_round)
+	if job==XIAN and not relics.has("dao34"):
+		# Merge the two legacy balances once, before applying the pending snapshot.
+		pending_save["gold"]=int(pending_save.get("gold",0))+maxi(0,relic("stone"))
+		relics.erase("stone")
+		relics.dao34=1
+		relics.practice=clampi(relic("practice")+int(pending_save.get("now_exp",0)),0,9*step_cost())
 	selected_difficulty = str(pending_save.get("difficulty", "normal"))
 	pending_resume_round = int(pending_save.get("next_round", 1))
 	pending_resume_direct = bool(pending_save.get("resume_direct", false))
@@ -645,6 +653,10 @@ func reset_run() -> void:
 	selected_pet = "none"
 	owned_pets.clear()
 	last_reward_round = 0
+	init_dao()
+	if job==XIAN:
+		relics.erase("stone")
+		relics.dao34=1
 	tarot = equipped_tarot().duplicate()
 	loot_wave=0
 	loot_route=PackedVector2Array()
@@ -707,13 +719,13 @@ func pet_stats(id: String,lv: int) -> Dictionary:
 			cfg.description="伤害 +%d%%" % (15+8*(lv-1))
 		"mouse":
 			cfg.gold_bonus=1+lv
-			cfg.description="每次拾金 +%d" % (1+lv)
+			cfg.description=money("每次拾金 +%d") % (1+lv)
 		"fox":
 			cfg.speed_bonus=60+30*(lv-1)
 			cfg.description="移动速度 +%d" % cfg.speed_bonus
 		"rabbit":
 			cfg.exp_bonus=lv
-			cfg.description="每次拾取经验 +%d" % lv
+			cfg.description=money("每次拾取经验 +%d") % lv
 	return cfg
 
 var time_acc:=0.0
@@ -809,3 +821,151 @@ const DISPATCHES=[
 	"风吹灭了桥灯，车队还在前行。\n护住那盏用饭盒做成的小灯。",
 	"天空映出了第二座界桥。\n循着倒影，找出藏身云层的母舰。",
 	"最后一辆车还在桥上。\n拦住母舰，等西门的灯亮起来。"]
+
+# 修为、灵石、本命根与临租凭证均随当局 relics 保存。
+const REALMS=["炼气","筑基","金丹","元婴","化神"]
+const ROOTS=["未种灵根","人灵根","地灵根","天灵根","神灵根","仙灵根"]
+const ROOT_FEES=[16,28,44,62,88]
+const ELEMENTS=["金","木","水","火","土"]
+const ROOT_COLORS=["ffda81","91f198","80dfff","ff9672","e1bb9b"]
+const ELEMENT_HELP=["飞剑威力 +12%","开阵回血 2 点","每秒剑意 +2","剑雨威力 +18%","踏云保护 +0.25 秒"]
+func init_dao(old_wave:int=0) -> void:
+	if job!=XIAN or relics.has("dao33"): return
+	var former:=clampi(maxi(relic("realm")-1,int(old_wave/5.0)),0,4)
+	relics.merge({"dao33":1,"cult":former,"root33":former,"stone":8+old_wave%5*10,"practice":old_wave%5*18,"element":-1,"rent":0,"trade":0,"study":0,"income":0,"gained":0})
+	if former>0: relics.element=0
+
+func root_grade(wave:int) -> int:
+	return maxi(relic("root33"),3 if wave>0 and relic("rent")==wave else 0)
+
+func element_is(id:int) -> bool:
+	return job==XIAN and relic("element")==id and root_grade(last_reward_round+1)>0
+
+const PILL=["筑基丹","凝金丹","结婴丹","化神丹"]
+const LAYERS=["","一","二","三","四","五","六","七","八","九","十","十一","十二"]
+const STEP=[10,13,16,19,22]
+func money(s:String) -> String:
+	return s.replace("金币","灵石").replace("拾金","拾灵").replace("经验","修为").replace("%d 金 ","%d 灵石 ").replace("%d金","%d灵石") if job==XIAN else s
+func step_cost() -> int:
+	return STEP[clampi(relic("cult"),0,4)]
+func layer_limit() -> int:
+	return 12 if relic("opened34")!=0 else 10
+func layer() -> int:
+	return mini(layer_limit(),1+floori(float(relic("practice"))/step_cost()))
+func realm_title() -> String:
+	return REALMS[relic("cult")]+LAYERS[layer()]+"层"
+func saved_title(data:Dictionary) -> String:
+	if int(data.get("job",0))!=XIAN: return "等级 %d"%data.level
+	var r:Dictionary=data.get("relics",{})
+	var idx:=clampi(int(r.get("cult",maxi(0,int(r.get("realm",1))-1))),0,4)
+	var n:=clampi(1+floori(float(r.get("practice",0))/STEP[idx]),1,12 if r.get("opened34",0) else 10)
+	return REALMS[idx]+LAYERS[n]+"层"
+func sync_dao(p:Player) -> void:
+	p.level=layer()
+	p.max_exp=step_cost()
+	p.now_exp=step_cost() if layer()==layer_limit() else relic("practice")%step_cost()
+func add_practice(p:Player,amount:int) -> int:
+	if job!=XIAN or amount<=0: return 0
+	var old:=relic("practice")
+	var before:=layer()
+	relics.practice=mini((layer_limit()-1)*step_cost(),old+amount)
+	sync_dao(p)
+	if layer()>before:
+		for i in range(before+1,layer()+1):
+			if i in [4,7,10]:
+				p.level_add_num+=1
+				var gain:=ceili(p.max_hp*0.2)+2*relic("salve")+(1 if tarot.has(12) and tarot.has(14) else 0)
+				if get_tree().paused: p.now_hp=mini(p.max_hp,p.now_hp+gain)
+				else: p.heal(gain)
+		if not get_tree().paused and p.get_parent().has_node("Arts"):
+			p.get_parent().arts.ascend_layer()
+	return relic("practice")-old
+func settle_dao(n:int,clean:bool,p:Player) -> void:
+	if job!=XIAN: return
+	var cash:=10+(5 if clean else 0)+(10 if n%5==0 else 0)
+	relics.income=cash+wave_reward_amount(n)
+	p.gold+=cash
+	relics.gained=add_practice(p,16+root_grade(n)*2+(10 if n%5==0 else 0))
+	relics.rent=0
+func chance() -> int:
+	var st:=relic("cult")
+	if st>=4: return 0
+	var base:int=[70,60,50,40][st]
+	return mini(100,base+maxi(0,layer()-10)*10+maxi(0,relic("root33")-st-1)*5+relic("pity34")*20+relic("pill34")*30)
+func barrier() -> String:
+	var st:=relic("cult")
+	if st>=4: return "化神为最高境界，仍可修至十二层"
+	if layer()<10: return "十层可突破，尚差 %d 修为"%(step_cost()*9-relic("practice"))
+	if relic("root33")<=st: return "需自有"+ROOTS[st+1]+"或更高品级"
+	if relic("failed34")==last_reward_round and last_reward_round>0: return "本波已尝试，下波结算可重试"
+	return ""
+func price34(op:String) -> int:
+	match op:
+		"plant": return ROOT_FEES[mini(4,relic("root33"))]
+		"element": return 0 if relic("element")==-1 else 8
+		"rent": return 6
+		"study": return 10
+		"open": return 24+6*relic("cult")
+		"pill": return 16+6*relic("cult")
+	return 0
+func dao_block(op:String,gold:int,wave:int,id:int=-1) -> String:
+	var grade:=relic("root33")
+	match op:
+		"plant":
+			if grade==5: return "已至仙品"
+			if relic("rent")==wave+1 and grade==2: return "正在租用"
+		"rent":
+			if grade>=3: return "已有天品"
+			if relic("rent")==wave+1: return "已租"
+		"element":
+			if id<0 or id>4: return "无效属性"
+			if relic("element")==id: return "已选"
+		"open":
+			if layer_limit()==12: return "已开脉"
+		"pill":
+			if relic("cult")>=4: return "已化神"
+			if relic("pill34")>0: return "已服用"
+			if chance()>=100: return "已满"
+		"study":
+			if layer()==layer_limit(): return "已满层"
+			if relic("study")==wave: return "已闭关"
+		"advance": return barrier()
+		_: return "未知操作"
+	if op in ["plant","rent"] and relic("element")==-1: return "先选五行"
+	return "差 %d 灵石"%(price34(op)-gold) if price34(op)>gold else ""
+func dao_apply(op:String,p:Player,wave:int,id:int=-1) -> bool:
+	if job!=XIAN or wave<1 or wave!=last_reward_round or dao_block(op,p.gold,wave,id)!="": return false
+	var old:=relics.duplicate(true)
+	var fields:Dictionary={}
+	for k in ["gold","now_hp","max_hp","basic_hurt_multiple","level","now_exp","max_exp","level_add_num"]:
+		fields[k]=p.get(k)
+	p.gold-=price34(op)
+	match op:
+		"element": relics.element=id
+		"plant": relics.root33=relic("root33")+1
+		"rent": relics.rent=wave+1
+		"study":
+			add_practice(p,20)
+			relics.study=wave
+		"open":
+			relics.opened34=1
+			sync_dao(p)
+		"pill": relics.pill34=1
+		"advance":
+			if randi_range(1,100)>chance():
+				relics.failed34=wave
+				relics.pity34=relic("pity34")+1
+			else:
+				var flawless:=layer()==12
+				relics.cult+=1
+				if flawless:
+					relics.perfect34=relic("perfect34")+1
+					p.max_hp+=6
+					p.now_hp=mini(p.max_hp,p.now_hp+6)
+					p.basic_hurt_multiple=float(p.basic_hurt_multiple)*1.30
+				for k in ["opened34","practice","pill34","pity34","failed34"]: relics[k]=0
+				sync_dao(p)
+	if save_game(p,wave+1,false): return true
+	relics=old
+	for k in fields: p.set(k,fields[k])
+	return false

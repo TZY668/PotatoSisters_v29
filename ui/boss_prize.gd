@@ -164,8 +164,8 @@ func _ready() -> void:
 		else:
 			text_at(b,data[0],269,39,Color("#fff5de"))
 			text_at(b,entry.desc,338,25,tint)
-		text_at(b,"附赠 %d 金币   ·   选择" % entry.coins,413,24,Color("#ffdf9d"))
-	text_at(board,"免费选择一件  ·  品质越高，附赠金币越多  ·  数字键 1 / 2 / 3 或点击选择",862,25,Color("#c5c9ea"))
+		text_at(b,Main.money("附赠 %d 金币   ·   选择") % entry.coins,413,24,Color("#ffdf9d"))
+	text_at(board,Main.money("免费选择一件  ·  品质越高，附赠金币越多  ·  数字键 1 / 2 / 3 或点击选择"),862,25,Color("#c5c9ea"))
 	SoundManager.play_sfx("charge",-11)
 
 func paint() -> void:

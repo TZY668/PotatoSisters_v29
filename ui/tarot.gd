@@ -273,7 +273,7 @@ func render() -> void:
 			UI.panel(b,Rect2(110,233,127,38),Color("#121127f5"),Color("#655686"))
 			words(b,"未解锁",110,233,127,38,18,UI.SOFT,true)
 			bar(b,Rect2(26,318,198,4),fraction(id),GOLD)
-		b.tooltip_text=NAMES[id]+"   ·   "+TRAITS[id]
+		b.tooltip_text=NAMES[id]+"   ·   "+Main.money(TRAITS[id])
 		if chosen==id: focus=b
 	if chosen>=0:
 		draw_detail(ids)
@@ -300,7 +300,7 @@ func draw_detail(ids:Array) -> void:
 	large.create_tween().tween_property(large,"modulate:a",1.0,0.16)
 	words(detail,"NO. %02d    /    "%chosen+("已装备" if picked else "常驻" if map and own else "已解锁" if own else "未解锁"),340,25,336,43,22,MINT if own else UI.SOFT)
 	words(detail,NAMES[chosen],338,75,342,64,37,GOLD)
-	words(detail,TRAITS[chosen].replace("，","\n"),340,149,336,87,25,UI.TEXT)
+	words(detail,Main.money(TRAITS[chosen]).replace("，","\n"),340,149,336,87,25,UI.TEXT)
 	words(detail,METRICS[TARGETS[chosen][0]],340,257,325,37,21,UI.SOFT)
 	words(detail,progress(chosen),340,292,327,46,26,MINT if own else GOLD)
 	bar(detail,Rect2(340,347,309,9),fraction(chosen),MINT if own else GOLD)
@@ -318,7 +318,7 @@ func draw_detail(ids:Array) -> void:
 		link.tooltip_text="查看配对牌"
 		art(link,other,Rect2(16,14,88,132))
 		words(link,("共鸣生效" if on else "双牌共鸣")+"   ·   "+pair[2],125,12,490,45,25,MINT if on else GOLD)
-		words(link,pair[3],125,58,505,43,22)
+		words(link,Main.money(pair[3]),125,58,505,43,22)
 		words(link,"查看「"+short_name(other)+"」   →",125,103,470,40,21,UI.SOFT)
 func draw_slots(ids:Array) -> void:
 	words(board,"出战塔罗   %d / 3"%ids.size(),62,864,277,58,30,GOLD)
@@ -335,7 +335,7 @@ func draw_slots(ids:Array) -> void:
 	var pair:=active_pair(ids)
 	feedback=words(board,message if message!="" else "点选牌面查看大图",1273,869,598,48,23,GOLD if replacing else UI.SOFT)
 	words(board,"共鸣   ·   "+pair[2] if not pair.is_empty() else "尚未激活共鸣",1273,926,585,48,27,MINT)
-	words(board,pair[3] if not pair.is_empty() else "装备一组配对牌可获得额外效果",1273,980,592,49,22,UI.TEXT)
+	words(board,Main.money(pair[3]) if not pair.is_empty() else "装备一组配对牌可获得额外效果",1273,980,592,49,22,UI.TEXT)
 
 func show_zoom() -> void:
 	if chosen<0 or is_instance_valid(zoom): return
@@ -349,7 +349,7 @@ func show_zoom() -> void:
 	art(zoom,chosen,Rect2(300,75,615,930))
 	words(zoom,NAMES[chosen],1020,225,815,110,60,GOLD)
 	words(zoom,VERSE[chosen],1022,355,810,158,34,UI.TEXT)
-	words(zoom,TRAITS[chosen],1022,571,821,85,31,MINT)
+	words(zoom,Main.money(TRAITS[chosen]),1022,571,821,85,31,MINT)
 	words(zoom,METRICS[TARGETS[chosen][0]]+"    "+progress(chosen),1022,672,807,65,27,UI.SOFT)
 	button(zoom,"返回星册    Esc",Rect2(1020,808,344,81),hide_zoom,true,25).grab_focus()
 func hide_zoom() -> void:

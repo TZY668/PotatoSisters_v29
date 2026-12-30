@@ -25,8 +25,36 @@ func _ready():
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta):
-	pass
+# Mobile crowds use a local separation force. Physics still handles walls,
+# contact with the player, attack areas and all projectiles.
+var steering_wait:=0.0
+func _process(delta:float) -> void:
+	if not Main.mobile_lite: return
+	steering_wait-=delta
+	if steering_wait>0: return
+	steering_wait=0.046
+	var cells:Dictionary={}
+	for unit in get_children():
+		if not unit is CharacterBody2D or unit.is_queued_for_deletion(): continue
+		unit.crowd_push=Vector2.ZERO
+		var here:Vector2=unit.position
+		var cell:=Vector2i((here/216.0).floor())
+		for y in range(cell.y-1,cell.y+2):
+			for x in range(cell.x-1,cell.x+2):
+				var k:=Vector2i(x,y)
+				if not cells.has(k): continue
+				for other in cells[k]:
+					var gap:Vector2=here-other.position
+					var r:float=89.0*(unit.scale.x+other.scale.x)
+					if gap.length_squared()>=r*r: continue
+					var dist:=gap.length()
+					var dir:=gap/dist if dist>0.001 else Vector2.RIGHT
+					var push:=dir*((r-dist)*8.5)
+					unit.crowd_push+=push
+					other.crowd_push-=push
+		if not cells.has(cell): cells[cell]=[]
+		cells[cell].append(unit)
+
 
 func start_round(round_num: int, is_boss_round: bool = false):
 	current_round = max(round_num, 1)

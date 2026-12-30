@@ -79,8 +79,8 @@ func _process(delta:float) -> void:
 						extra="移速 +%d" % (count*12)
 					3:
 						hero.gold+=count*4
-						extra="额外金币 +%d" % (count*4)
-				popup("%d 星  ·  +%d 金币  ·  %s" % [count,count*3,extra])
+						extra=Main.money("额外金币 +%d") % (count*4)
+				popup(Main.money("%d 星  ·  +%d 金币  ·  %s") % [count,count*3,extra])
 				SoundManager.play_sfx("wave_complete",-10)
 	queue_redraw()
 
@@ -95,7 +95,7 @@ func _on_body_entered(body:Node) -> void:
 	match kind:
 		0:
 			hero.gold+=18
-			popup("琥珀宝箱   +18 金币")
+			popup(Main.money("琥珀宝箱   +18 金币"))
 		1:
 			get_tree().current_scene.freeze_time+=2.5
 			popup("霜晶宝箱   冻结 2.5 秒")

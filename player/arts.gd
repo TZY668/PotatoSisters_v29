@@ -1,7 +1,7 @@
 extends Node2D
 const UI=preload("res://ui/sky.gd")
 const CHAPTERS=["借月","照影","问心","还山"]
-const POEM=["山中借月三百年，今夜来还。","剑有两刃，一面向天，一面照人。","月在千江，何曾分过东西。","一念登天，一念渡人。"]
+const POEM=["雾开了一线，月光落在剑脊上。","绳子垂进雾里。有人在那头轻轻拽了一下。","第二座桥在水面上碎开了。","登天令尚能用一次。渡口的灯也该点了。"]
 const STAGES=["炼气","筑基","金丹","元婴","化神"]
 const PATHS=[
 	[["青萍剑匣","第三剑穿阵范围加宽\n穿阵伤害提高至 95%","剑"],["回春玉露","每次开剑阵回复 3 点生命\n满血时保留护体效果","露"]],
@@ -44,8 +44,8 @@ func _ready() -> void:
 	if Main.job!=5: return
 	meter=Button.new()
 	meter.name="SwordIntent"
-	meter.position=Vector2(731,174)
-	meter.size=Vector2(458,66)
+	meter.position=Vector2(694,174)
+	meter.size=Vector2(532,70)
 	meter.focus_mode=Control.FOCUS_NONE
 	meter.pressed.connect(unleash)
 	arena.game_ui.add_child(meter)
@@ -58,7 +58,8 @@ func begin(n:int) -> void:
 	wave=n
 	running=true
 	if Main.job!=5: return
-	stage=clampi(int((n-1)/5.0),0,4)
+	Main.init_dao()
+	stage=Main.relic("cult")
 	last_q=-1
 	meter.show()
 	if Main.relic("realm")<stage+1:
@@ -92,7 +93,9 @@ func refresh() -> void:
 	if last_q<0 or (last_q==100)!=(q==100): UI.style(meter,q==100,25,JADE)
 	if q==100 and last_q>=0: SoundManager.play_sfx("ready",-14,1.13)
 	last_q=q
-	meter.text=STAGES[stage]+"   /   "+("E   万剑归宗   ◆   就绪" if q>=100 else "剑意  %d / 100    ·    E"%q)
+	var grade:=Main.root_grade(wave)
+	var root_text:String=Main.ROOTS[grade]+("·租" if grade>Main.relic("root33") else "")
+	meter.text=Main.realm_title()+"  /  "+root_text+"  /  "+("E 万剑归宗" if q>=100 else "剑意 %d  E"%q)
 func charge(n:float) -> void:
 	if running and Main.job==5:
 		Main.relics.qi=clampf(float(Main.relics.get("qi",0.0))+n,0.0,100.0)
@@ -112,10 +115,19 @@ func dash() -> void:
 	if Main.job!=5: return
 	charge(24 if Main.relic("dao2")==1 else 12)
 	if Main.relic("dao2")==2: hero.grace_time=maxf(hero.grace_time,0.70)
+	if Main.element_is(4): hero.grace_time=maxf(hero.grace_time,0.57+(0.38 if Main.relic("dao2")==2 else 0.0))
 func crest(at:Vector2) -> void:
 	crest_at=to_local(at)
 	crest_left=0.38
 	crest_color=Color(PALETTE[Main.job])
+func ascend_layer() -> void:
+	if not running: return
+	last_q=-1
+	refresh()
+	crest(hero.global_position)
+	crest_color=GOLD if Main.layer()>=10 else JADE
+	say("行气周天    ◆    "+Main.realm_title())
+	SoundManager.play_sfx("ready",-17,1.07+Main.layer()*0.025)
 func release_skill() -> void:
 	crest(hero.global_position)
 	kick(float([7,9,6,8,9,11][Main.job]))
@@ -130,7 +142,7 @@ func fly(start:Vector2,target:Node2D,damage:float,third:bool) -> void:
 	if axis==Vector2.ZERO: axis=Vector2.RIGHT
 	var end:=start+axis*maxf(1030,start.distance_to(to)+60) if third else to
 	if blades.size()<14: blades.append([start,end,0.0,third])
-	var bonus:=1.0+stage*0.055
+	var bonus:=1.0+stage*0.055+0.025*Main.root_grade(wave)+(0.12 if Main.element_is(0) else 0.0)
 	SoundManager.play_sfx("sword",-16,1.36 if third else 1.08)
 	target.enemy_hurt(damage*bonus*((1.45+0.15*Main.relic("jade")) if third else 1.0))
 	if not running or not third: return
@@ -151,12 +163,14 @@ func unleash() -> void:
 	if Main.relic("qi")<100:
 		say("剑意未满   ·   击杀 +6   /   踏云 +%d"%[24 if Main.relic("dao2")==1 else 12])
 		return
-	Main.relics.qi=0.0
+	Main.relics.qi=20.0 if stage>=4 else 0.0
 	refresh()
 	ult=2.15
-	wave_count=7 if Main.relic("dao3")==1 else 5
+	wave_count=(7 if Main.relic("dao3")==1 else 5)+(1 if stage>=2 else 0)
+	if wave_count==8: ult=2.45
 	delay=0.22
-	hero.grace_time=maxf(hero.grace_time,2.4 if Main.relic("dao3")==2 else 0.85)
+	hero.grace_time=maxf(hero.grace_time,(2.4 if Main.relic("dao3")==2 else 0.85)+(0.5 if stage>=3 else 0.0))
+	if Main.element_is(1): hero.heal(2)
 	if Main.relic("dao1")==2: hero.heal(3)
 	say("天 地 为 炉    ◆    万 剑 归 宗")
 	kick(12)
@@ -175,7 +189,7 @@ func rain() -> void:
 		if drawn<(3 if Main.mobile_lite else 7) and blades.size()<18:
 			blades.append([origin,foe.global_position,0.0,true])
 			drawn+=1
-		foe.enemy_hurt((3.4+stage*1.25)*pow(1.24,hero.weapon_level-1))
+		foe.enemy_hurt((3.4+stage*1.25)*(1.18 if Main.element_is(3) else 1.0)*pow(1.24,hero.weapon_level-1))
 		if not running: return
 func _process(dt:float) -> void:
 	if not running: return
@@ -195,7 +209,7 @@ func _process(dt:float) -> void:
 		blades[i][2]+=dt
 		if blades[i][2]>=0.3: blades.remove_at(i)
 	if Main.job==5:
-		charge(dt*(4+int(Main.talents[2])))
+		charge(dt*(4+int(Main.talents[2])+(1 if stage>=1 else 0)+(2 if Main.element_is(2) else 0)))
 		refresh()
 		if banner>0:
 			banner=maxf(0,banner-real)
@@ -223,10 +237,13 @@ func _draw() -> void:
 		var pos:=to_local(hero.global_position)
 		if ult>0: formation(pos)
 		else:
+			var aura:=JADE
+			if Main.root_grade(wave)>0 and Main.relic("element")>=0:
+				aura=Color(Main.ROOT_COLORS[Main.relic("element")])
 			for i in range(stage+2):
 				var theta:=clock*1.7+TAU*i/(stage+2)
 				var a:=pos+Vector2(cos(theta)*106,sin(theta)*29+61)
-				draw_line(a,a+Vector2(-sin(theta)*26,cos(theta)*8),Color(JADE,0.74),4)
+				draw_line(a,a+Vector2(-sin(theta)*26,cos(theta)*8),Color(aura,0.84),4)
 				draw_rect(Rect2(a-Vector2.ONE*3,Vector2.ONE*6),GOLD)
 		for blade in blades:
 			var a:=to_local(blade[0])
@@ -237,6 +254,11 @@ func _draw() -> void:
 			var c:=GOLD if blade[3] else JADE
 			draw_line(back,front,Color(c,0.24*(1-t)),22)
 			draw_line(back,front,Color(c,1-t),6)
+			if blade[3]:
+				var normal:=(b-a).normalized().orthogonal()*42*sin(PI*t)
+				for sign34 in [-1,1]:
+					var mid:Vector2=back.lerp(front,0.5)+sign34*normal
+					draw_polyline(PackedVector2Array([back,mid,front]),Color(GOLD,0.65*(1-t)),3)
 			sword(front,(b-a).angle(),0.95,1-t)
 	for h in hits:
 		var at:=to_local(h[0])
@@ -276,10 +298,21 @@ func sword(at:Vector2,angle:float,s:float,alpha:float) -> void:
 	draw_texture_rect(preload("res://ui/ink.gd").texture("jade"),Rect2(-84,-18,102,36),false,Color(1,1,1,alpha))
 	draw_set_transform(Vector2.ZERO)
 func formation(pos:Vector2) -> void:
-	var t:=2.15-ult
+	var t:=(2.45 if stage>=2 and Main.relic("dao3")==1 else 2.15)-ult
 	var f:=minf(1,minf(ult*3,t*6))
 	var radius:=minf(1,t*4.5)*800
+	var hue:=Color(Main.ROOT_COLORS[Main.relic("element")]) if Main.root_grade(wave)>0 else JADE
 	var n:=12 if Main.mobile_lite else 24
+	for j in range(6):
+		var tip:=j*TAU/6-t*1.7
+		draw_arc(pos,radius*0.28,tip,tip+0.74,10,Color(hue,0.75*f),6)
+		sword(pos+Vector2.from_angle(tip)*radius*0.28,tip-PI/2,1.05,f)
+	for j in range(n):
+		var u:=fmod(t*1.75+j*0.618,1.0)
+		var base:=pos+Vector2.from_angle(j*TAU/n)*radius*(0.33+0.37*sin(j*2.1))
+		var point:=base+Vector2(88,-450)*(1.0-u)
+		draw_line(point,point+Vector2(30,-154),Color(GOLD if Main.relic("perfect34")>0 else hue,f*sin(u*PI)*0.65),5)
+		sword(point,1.76,1.15,f*sin(PI*u))
 	for j in range(3):
 		var r:float=radius*[0.36,0.61,0.77][j]
 		draw_arc(pos,r,0,TAU,64,Color(JADE,0.48*f),4)

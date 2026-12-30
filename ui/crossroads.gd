@@ -112,7 +112,7 @@ func _draw() -> void:
 				if GLYPHS[i][y][x]=="1":
 					draw_rect(Rect2(p.x-35+x*14,p.y-35+y*14+roundf(4*sin(clock*3)),14,14),c)
 		draw_rect(Rect2(p.x-183,p.y+94,366,49),Color("#191b38"))
-		caption(Main.PATH_NAMES[i]+"   ·   "+TAGS[i],int(p.x)-183,int(p.y)+128,366,26,c)
+		caption(Main.PATH_NAMES[i]+"   ·   "+Main.money(TAGS[i]),int(p.x)-183,int(p.y)+128,366,26,c)
 	caption("西大陆驿站     /     第 %d – %d 波     /     %s"%[wave+1,wave+5,Main.mode_label()],0,62,1920,34,cream)
 	var frame:=int(clock*9)%4 if walk else 0
 	draw_set_transform(pos+Vector2(0,sin(clock*4)*3),0,Vector2(-1 if flip else 1,1))
@@ -126,7 +126,7 @@ func _draw() -> void:
 	caption(title,344,865,590,32,tint)
 	if near>=0:
 		caption("目的地  ·  "+Main.MAPS[Main.route_region(near,wave+1)]+"   /   驻守五波",940,865,625,28,cream)
-	var note:String="走近传送阵查看情报。选定后沿这条路线作战五波，直到下一位首领。" if near<0 else NOTES[near]
+	var note:String="走近传送阵查看情报。选定后沿这条路线作战五波，直到下一位首领。" if near<0 else Main.money(NOTES[near])
 	if failed:
 		note="保存失败，尚未出发。请检查存储空间后重试。"
 	draw_string(ThemeDB.fallback_font,Vector2(364,929),note,HORIZONTAL_ALIGNMENT_LEFT,1380,32,cream)

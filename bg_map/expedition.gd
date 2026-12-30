@@ -169,6 +169,7 @@ func fire() -> void:
 			flash=0.19
 			unit.enemy_hurt(2.7*strength())
 		wait=0.42
+var redraw34:=0.0
 func _process(dt:float) -> void:
 	if not on or arena.is_game_over: return
 	clock+=dt
@@ -195,7 +196,10 @@ func _process(dt:float) -> void:
 		elif id==2:
 			wait-=dt
 			if wait<=0 and (not alt or pulse<3): fire()
-	hud.queue_redraw()
+	redraw34-=dt/Engine.time_scale
+	if not Main.mobile_lite or redraw34<=0:
+		hud.queue_redraw()
+		redraw34=0.075
 	queue_redraw()
 func face() -> Rect2:
 	return Rect2(floori(clock*8)%8*48,id*48,48,48)

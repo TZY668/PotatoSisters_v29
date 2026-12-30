@@ -45,10 +45,13 @@ func acquire() -> void:
 			claimed[other.locked]=int(claimed.get(other.locked,0))+1
 	var best := INF
 	var winner: Node2D
+	var limit:=reach if Main.job==1 else 965.0 if Main.job==5 else 1024.0 if Main.job==0 else 780.0 if Main.job==4 else 835.0 if Main.job==3 else gun_range*absf(global_scale.x)
+	var start:Vector2=player.global_position if Main.job==1 else global_position
+	var source:=global_position
 	for foe in get_tree().get_nodes_in_group("enemy"):
-		if not in_range(foe):
+		if foe.is_queued_for_deletion() or start.distance_squared_to(foe.global_position)>limit*limit:
 			continue
-		var score := global_position.distance_to(foe.global_position)+10000.0*int(claimed.get(foe,0))
+		var score := source.distance_to(foe.global_position)+10000.0*int(claimed.get(foe,0))
 		if foe==locked:
 			score -= 45.0
 		if score<best:

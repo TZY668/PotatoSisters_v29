@@ -28,7 +28,7 @@ func _ready() -> void:
 	shade.color=Color("#090e21dc")
 	shade.hide()
 	advanced=UI.panel(shade,Rect2(316,377,1288,326),Color("#11132af8"),Color("#69dfce"))
-	UI.words(advanced,"◆  V32 控制台       /       Enter 执行     ↑ ↓ 历史     ~ 关闭",Rect2(38,19,1200,48),24,UI.SEA)
+	UI.words(advanced,"◆  V34 控制台       /       Enter 执行     ↑ ↓ 历史     ~ 关闭",Rect2(38,19,1200,48),24,UI.SEA)
 	output=UI.words(advanced,"",Rect2(38,71,1200,148),23,UI.TEXT)
 	advanced.add_child(prompt)
 	prompt.position=Vector2(38,226)
@@ -39,7 +39,7 @@ func _ready() -> void:
 	prompt.text_submitted.connect(execute)
 	panel=UI.panel(shade,Rect2(316,72,1288,936),Color("#191a35"),UI.SEA)
 	panel.hide()
-	UI.words(panel,"◆  V32 开发者选项",Rect2(50,22,650,70),42,UI.HONEY)
+	UI.words(panel,"◆  V34 开发者选项",Rect2(50,22,650,70),42,UI.HONEY)
 	button(panel,"关闭   ~ / Esc",982,28,252,close_panel)
 	status=UI.words(panel,"",Rect2(54,96,1184,44),23,UI.SEA)
 	info=UI.words(panel,"",Rect2(54,143,1190,46),24,UI.TEXT)
@@ -53,7 +53,7 @@ func _ready() -> void:
 	for i in range(KEYS.size()):
 		var x:=17+580*(i%2)
 		var y:=21+87*int(i/2)
-		UI.words(quick,["波次","地图","右键等级","刷怪数量","当前生命","子弹时间","生命上限","移动速度","附加伤害","金币"][i],Rect2(x,y,117,63),23,UI.SOFT)
+		UI.words(quick,["波次","地图","右键等级","刷怪数量","当前生命","子弹时间","生命上限","移动速度","附加伤害",Main.money("金币")][i],Rect2(x,y,117,63),23,UI.SOFT)
 		var key:String=KEYS[i]
 		button(quick,"−",x+119,y,61,adjust.bind(i,-1)).name="Minus"+key
 		var field:=LineEdit.new()
@@ -274,7 +274,7 @@ func execute(raw:String) -> void:
 			"spawn":
 				for i in range(n): arena.now_enemies.spawn_enemy()
 			"clear": get_tree().call_group("hostile_shots","queue_free")
-	var names:Dictionary={"gold":"金币已设为 %d"%n,"maxhp":"生命上限已设为 %d"%n,"damage":"附加伤害已设为 %d"%n,"speed":"移动速度已设为 %d"%n,"god":"无敌已开启" if Main.debug_god else "无敌已关闭","heal":"生命已回满","cd":"技能与闪避冷却已重置","skill":"右键技能已设为 %d 级"%n,"spark":"星灵已充能","spawn":"已生成 %d 只怪物"%n,"clear":"敌弹已清除","energy":"子弹时间已设为 %d%%"%n,"hp":"生命已设为 %d 点"%n}
+	var names:Dictionary={"gold":Main.money("金币已设为 %d")%n,"maxhp":"生命上限已设为 %d"%n,"damage":"附加伤害已设为 %d"%n,"speed":"移动速度已设为 %d"%n,"god":"无敌已开启" if Main.debug_god else "无敌已关闭","heal":"生命已回满","cd":"技能与闪避冷却已重置","skill":"右键技能已设为 %d 级"%n,"spark":"星灵已充能","spawn":"已生成 %d 只怪物"%n,"clear":"敌弹已清除","energy":"子弹时间已设为 %d%%"%n,"hp":"生命已设为 %d 点"%n}
 	log_line(names.get(op,"已进入%s  ·  第 %d 波"%[Main.MAPS[arena.zone],arena.game_ui.now_round_num]))
 	if advanced.visible or op in ["map","wave","restart","next","boss","maxhp"]: reset_picks()
 	elif op in ["heal","hp","energy","skill","damage","speed","gold","spawn"]:

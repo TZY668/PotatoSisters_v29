@@ -18,6 +18,7 @@ func _ready() -> void:
 	texture_filter=TEXTURE_FILTER_NEAREST
 	size=Vector2(1920,1080)
 
+var wait34:=0.0
 func _process(dt:float) -> void:
 	var arena=get_parent().get_parent()
 	hero=arena.player
@@ -31,7 +32,10 @@ func _process(dt:float) -> void:
 	if last_energy>=0 and Main.energy>last_energy: glint=1
 	last_energy=Main.energy
 	glint=maxf(0,glint-step*2)
-	queue_redraw()
+	wait34-=step
+	if not Main.mobile_lite or wait34<=0:
+		queue_redraw()
+		wait34=0.04 if active or blend>0 else 0.09
 
 func text_at(at:Vector2,s:String,px:int,col:Color,width:int,align:int=HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	draw_string(ThemeDB.fallback_font,at,s,align,width,px,col)

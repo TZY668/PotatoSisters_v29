@@ -22,7 +22,7 @@ func present(p:Player,kind:String) -> void:
 		var button:=Button.new()
 		button.size=Vector2(380,164)
 		button.position=Vector2(353+i%3*414,314+207*floori(i/3.0))
-		button.text="%d  ·  %s   Lv.%d\n回收  +%d 金币"%[i+1,Main.get_weapon_config(w.slot_types[i]).name,w.slot_levels[i],w.refund(i)]
+		button.text=Main.money("%d  ·  %s   Lv.%d\n回收  +%d 金币")%[i+1,Main.get_weapon_config(w.slot_types[i]).name,w.slot_levels[i],w.refund(i)]
 		button.modulate=Color(Main.HUES[w.slot_levels[i]-1])
 		button.add_theme_font_size_override("font_size",31)
 		button.pressed.connect(select_slot.bind(i))
@@ -41,7 +41,7 @@ func present(p:Player,kind:String) -> void:
 func select_slot(i:int) -> void:
 	pick=i
 	apply_btn.disabled=false
-	apply_btn.text="替换第 %d 把   ·   返还 %d 金币"%[i+1,hero.now_weapons.refund(i)]
+	apply_btn.text=Main.money("替换第 %d 把   ·   返还 %d 金币")%[i+1,hero.now_weapons.refund(i)]
 func confirm() -> void:
 	if closed or is_queued_for_deletion() or pick<0 or hero.level_add_num<=0:
 		return
@@ -49,6 +49,6 @@ func confirm() -> void:
 	if not hero.now_weapons.unlock_weapon_type(gun,pick):
 		return
 	closed=true
-	get_parent().summary.text="换入 %s Lv.1   ·   回收 +%d    ·    余额 %d 金币"%[Main.get_weapon_config(gun).name,refund,hero.gold]
+	get_parent().summary.text=Main.money("换入 %s Lv.1   ·   回收 +%d    ·    余额 %d 金币")%[Main.get_weapon_config(gun).name,refund,hero.gold]
 	get_parent().finish_choice()
 	queue_free()

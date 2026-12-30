@@ -174,7 +174,7 @@ func _process(delta:float) -> void:
 			hero.heal(2*Main.relic("rescue"))
 			arena.expedition.charge(20)
 			arrow.hide()
-			badge.text="♥  "+G.NAMES[animal]+" 已获救    ·    守到本波结束  +6 金币"
+			badge.text="♥  "+G.NAMES[animal]+Main.money(" 已获救    ·    守到本波结束  +6 金币")
 			hero.dash_cooldown=0
 			hero.grace_time=maxf(hero.grace_time,0.7)
 			cheer=tick+1

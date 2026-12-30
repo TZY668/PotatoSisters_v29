@@ -1,4 +1,4 @@
-马铃薯姐妹 V32 ｜ Android 横屏测试
+马铃薯姐妹 V34 ｜ Android 横屏测试
 本包是 Godot 源工程。预设适用于 64 位 ARM 安卓设备，包名 org.potatosisters.tianwai。对外发布前请选定自己的唯一包名，之后保持包名与签名一致。不要把签名文件或密码放进源工程。
 
 1. 安装与编辑器版本一致的导出模板。在 Godot 编辑器菜单打开“管理导出模板”即可安装。导入本目录 project.godot，等首次导入完成。
@@ -6,7 +6,7 @@
 3. 编辑器设置 → 导出 → Android，指定 Java SDK Path 和 Android SDK Path。项目 → 导出 → Android ARM64，确认只选 arm64-v8a。首次安装测试勾选调试导出，将 APK 输出到工程外，复制到手机安装。安装前确认手机系统支持 64 位应用。
 4. 发布时自行创建并保管 release 密钥，填入 Release、Release User、Release Password，取消调试导出。上架 Google Play 请按当时目标 API 要求选用支持的引擎与 SDK，安装 Android 构建模板，启用 Gradle，改用 AAB。另建 ARMv7 预设可为 32 位设备单独出包。
 5. 包体优化已做单架构、背景音乐 56 kbps 单声道、环境音降采样、塔罗大图有损导入。需要恢复音质时可从 V30 复制 audio/bgm 与 audio/sfx 对应源文件。要再缩小引擎部分，可在完成真机测试后按官方精简构建文档编译自定义导出模板。
-6. 验收建议：在真实手机测试剧情开场、边移动边闪避、五格背包、沙漏与星灵折叠、首领弹幕、切后台后恢复、保存后彻底退出再读档。30 FPS 的单帧预算约 33 毫秒。请在长时间游玩后复测。源码压缩包大小不等于 APK 大小。
+6. 验收建议：在真实手机测试剧情开场、边移动边闪避、五格背包、沙漏与星灵折叠、首领弹幕、切后台后恢复、保存后彻底退出再读档。默认上限 60 帧，单帧约 16.7 毫秒。暂停菜单可切至 30 帧，单帧约 33.3 毫秒。请对比高密度敌群与万剑归宗同时出现时的表现。请在长时间游玩后复测。源码压缩包大小不等于 APK 大小。
 
 https://docs.godotengine.org/en/4.3/tutorials/export/exporting_for_android.html
 https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html

@@ -118,7 +118,7 @@ func build_page() -> void:
 		if peek:
 			var k:int=following[i]
 			var g:=grade_at(page+1,i)
-			names.append("%s%s %d金" % [Main.QUALITIES[g] if card_id(k)>=0 else "",NAMES[k],fee(k,g)])
+			names.append(Main.money("%s%s %d金") % [Main.QUALITIES[g] if card_id(k)>=0 else "",NAMES[k],fee(k,g)])
 		var b:=Button.new()
 		b.position=Vector2(326+i*438,350)
 		b.size=Vector2(392,438)
@@ -144,7 +144,7 @@ func build_page() -> void:
 	update_balance()
 
 func update_balance() -> void:
-	balance.text="第 %d 波     /     余额 %d 金币     /     卡槽 %d/%d     /     第 %d 组" % [wave,player.gold,Main.deck.size(),Main.capacity,page+1]
+	balance.text=Main.money("第 %d 波     /     余额 %d 金币     /     卡槽 %d/%d     /     第 %d 组") % [wave,player.gold,Main.deck.size(),Main.capacity,page+1]
 	for i in range(3):
 		var b:=cards[i]
 		for l in b.get_children():
@@ -166,7 +166,7 @@ func update_balance() -> void:
 			elif c==7:
 				note="每波连击刷新 +%d 次"%(g+1)
 			else:
-				note="每秒耗能 %.1f%%" % (5-0.5*(g+1)) if c==5 else "%s +%d" % [Main.BONUSES[c],Main.UNITS[c]*(g+1)]
+				note="每秒耗能 %.1f%%" % (5-0.5*(g+1)) if c==5 else "%s +%d" % [Main.money(Main.BONUSES[c]),Main.UNITS[c]*(g+1)]
 		label_at(b,"[%d]   "%(i+1)+top,0,12,392,23,col)
 		var hint:="放入快捷栏" if id==5 else "立即扩槽"
 		if c>=0:
@@ -180,7 +180,7 @@ func update_balance() -> void:
 		label_at(b,NAMES[id],0,218,392,37,PAPER)
 		label_at(b,note,0,283,392,27,col)
 		var cost:=fee(id,g)
-		var msg:="购买 %d 金   ·   余 %d"%[cost,player.gold-cost]
+		var msg:=Main.money("购买 %d 金   ·   余 %d")%[cost,player.gold-cost]
 		if Main.sold.has(i):
 			msg="已购"
 		elif not Main.sold.is_empty():
@@ -190,7 +190,7 @@ func update_balance() -> void:
 		elif id==6 and Main.capacity>=5:
 			msg="卡槽已满"
 		elif player.gold<cost:
-			msg="%d 金   ·   还差 %d"%[cost,cost-player.gold]
+			msg=Main.money("%d 金   ·   还差 %d")%[cost,cost-player.gold]
 		label_at(b,msg,0,357,392,25,INK)
 		b.disabled=not unlocked or not msg.begins_with("购买")
 	next_page.disabled=not unlocked or page>=1 or not Main.sold.is_empty()
@@ -213,7 +213,7 @@ func refresh_page() -> void:
 		return
 	Main.shop_page+=1
 	build_page()
-	persist("已刷新  ·  余额 %d 金币"%player.gold)
+	persist(Main.money("已刷新  ·  余额 %d 金币")%player.gold)
 
 func take(i:int) -> void:
 	if blocked() or not unlocked or page!=Main.shop_page or not Main.sold.is_empty() or cards[i].disabled:
@@ -234,7 +234,7 @@ func take(i:int) -> void:
 		Main.add_copy(player,card_id(id),g)
 	chosen=i
 	burst=0.0
-	Main.card_note="已购 "+NAMES[id]+"  ·  余额 %d 金币"%player.gold
+	Main.card_note="已购 "+NAMES[id]+Main.money("  ·  余额 %d 金币")%player.gold
 	update_balance()
 	persist(Main.card_note)
 	SoundManager.play_sfx("equip",-8)

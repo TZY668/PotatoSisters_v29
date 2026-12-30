@@ -138,6 +138,20 @@ var reward_button: Button
 var pet_button: Button
 var save_button: Button
 var station: Control
+var academy:Button
+var viewed:=-1
+func refresh_dao() -> void:
+	if Main.job!=Main.XIAN: return
+	academy.text=("可突破   ◆   " if Main.barrier()=="" else "修行院   ·   ")+Main.realm_title()
+	academy.modulate=Color("#ffdb80") if Main.barrier()=="" else Color("#8fffe5")
+	summary.text="灵石 %d    结算 +%d    修为 +%d    本命 %s    层数 %d / %d"%[player.gold,Main.relic("income"),Main.relic("gained"),Main.ROOTS[Main.relic("root33")],Main.layer(),Main.layer_limit()]
+func open_dao() -> void:
+	if Main.job!=Main.XIAN or is_instance_valid(station) or get_parent().pause_layer.visible: return
+	viewed=int(get_parent().game_ui.now_round_num)
+	station=preload("res://ui/cultivation.gd").new()
+	add_child(station)
+	station.present(player,viewed)
+
 var summary: Label
 var card_button: Button
 
@@ -177,7 +191,8 @@ func init():
 		update.hide()
 	load_player_attr()
 	card_button.disabled=false
-	summary.text="余额 %d 金币   ·   卡铺每波限选一件" % player.gold
+	summary.text=Main.money("余额 %d 金币   ·   卡铺每波限选一件") % player.gold
+	refresh_dao()
 
 var preview:=Label.new()
 var page_choices:Array=[]
@@ -191,7 +206,7 @@ func group_at(page:int) -> Array:
 	if not player.now_weapons.can_upgrade():
 		keys.erase("weapon_level")
 	var choices:Array=[]
-	var stage:int=player.level-player.level_add_num
+	var stage:int=maxi(0,player.level-player.level_add_num+(12*Main.relic("cult") if Main.job==5 else 0))
 	for j in range(4):
 		var key:String=keys[(stage*5+page*3+j)%keys.size()]
 		var spec:Dictionary=attr_data[key]
@@ -208,13 +223,13 @@ func refresh_fee() -> int:
 
 func gen_attr_choose(_refresh: bool = false):
 	reflesh.disabled=false
-	reflesh.text="首次免费刷新" if Main.upgrade_page==0 else "刷新 · %d 金币"%refresh_fee()
+	reflesh.text="首次免费刷新" if Main.upgrade_page==0 else Main.money("刷新 · %d 金币")%refresh_fee()
 	reflesh.position.x=530
 	reflesh.size.x=360
 	update.hide()
 	var names:=PackedStringArray()
 	for info in group_at(Main.upgrade_page+1):
-		names.append(info.desc)
+		names.append(Main.money(info.desc))
 	preview.visible=Main.foresight()
 	preview.text=("先见  ·  下一组    "+"   /   ".join(names)) if Main.foresight() else ""
 	page_choices=group_at(Main.upgrade_page)
@@ -235,7 +250,7 @@ func gen_attr_choose(_refresh: bool = false):
 		var rich_text = "[color=green]+" + str(attr_val) + ("%" if key=="basic_hurt_multiple" else "") + "[/color] " + attr_data[key].group[attr_data[key].type].name
 		if key.begins_with("unlock_"):
 			rich_text = "[color=gold]解锁[/color] " + attr_data[key].group[attr_data[key].type].name.replace("解锁", "")
-		attr_item.get_node("RichTextLabel").text = rich_text
+		attr_item.get_node("RichTextLabel").text = Main.money(rich_text)
 
 		attr_item.get_node("Button").pressed.connect(choose_attr.bind({
 			"key": key,
@@ -286,7 +301,7 @@ func finish_choice() -> void:
 		save_button.text="存档失败 · 重试"
 
 func load_player_attr():
-	get_parent().game_ui.gold.text=str(player.gold)
+	get_parent().game_ui.gold.text=str(player.gold)+(" 灵石" if Main.job==5 else "")
 	for item in attr_list.get_children():
 		if item != attr_template and item.is_visible():
 			attr_list.remove_child(item)
@@ -294,12 +309,16 @@ func load_player_attr():
 
 	var prop_list = player.get_script().get_base_script().get_script_property_list()
 	for prop in prop_list:
+		if Main.job==5 and prop.name in ["max_exp","now_exp"]: continue
 		if prop.name.rfind(".gd") == -1 and not str(prop.name).begins_with("pet_") and prop.name != "owned_weapon_types":
 			var attr_item = attr_template.duplicate()
 			attr_item.show()
 
-			attr_item.get_node("name").text = tr(prop.name)
+			attr_item.get_node("name").text = Main.money(tr(prop.name))
 			attr_item.get_node("value").text = str(player[prop.name])
+			if Main.job==5 and prop.name=="level":
+				attr_item.get_node("name").text="境界"
+				attr_item.get_node("value").text=Main.realm_title()
 
 			attr_list.add_child(attr_item)
 
@@ -308,13 +327,13 @@ func _on_reflesh_pressed():
 		return
 	var cost:=refresh_fee()
 	if player.gold<cost:
-		summary.text="金币不足  ·  余额 %d"%player.gold
+		summary.text=Main.money("金币不足  ·  余额 %d")%player.gold
 		return
 	player.gold-=cost
 	Main.upgrade_page+=1
 	gen_attr_choose(true)
 	load_player_attr()
-	summary.text="刷新 -%d  ·  余额 %d 金币"%[cost,player.gold]
+	summary.text=Main.money("刷新 -%d  ·  余额 %d 金币")%[cost,player.gold]
 	if not Main.save_game(player,int(get_parent().game_ui.now_round_num)+1,false):
 		save_button.text="存档失败 · 重试"
 
@@ -323,6 +342,10 @@ func _on_continue_pressed():
 		get_parent().show_pets()
 		return
 	if is_instance_valid(station):
+		return
+	var wave:=int(get_parent().game_ui.now_round_num)
+	if Main.job==Main.XIAN and viewed!=wave and (wave==1 or (wave%5==0 and not Main.finale(wave)) or Main.barrier()==""):
+		open_dao()
 		return
 	emit_signal("continue_game")
 
@@ -360,6 +383,12 @@ func _build_intermission_ui() -> void:
 	summary.add_theme_font_size_override("font_size",26)
 	summary.add_theme_color_override("font_color",Color("#84ffdf"))
 	add_child(summary)
+	if Main.job==Main.XIAN:
+		academy=_action_button("修行院",43,482,open_dao)
+		academy.add_theme_font_size_override("font_size",24)
+		summary.position=Vector2(56,891)
+		summary.size.x=1280
+		summary.add_theme_font_size_override("font_size",22)
 
 func _show_reward() -> void:
 	var wave: int = int(get_parent().game_ui.now_round_num)

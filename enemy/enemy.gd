@@ -20,9 +20,15 @@ var shot_interval := 2.1
 var attack_range := 430.0
 var contact_damage := 1
 
+@onready var sprite34:AnimatedSprite2D=$AnimatedSprite2D
+var frozen34:=false
 func _ready() -> void:
+	if Main.mobile_lite:
+		max_slides=2
+		collision_mask=2
 	target = get_tree().get_first_node_in_group("player")
-	$AnimatedSprite2D.material = $AnimatedSprite2D.material.duplicate()
+	if not Main.mobile_lite: sprite34.material=sprite34.material.duplicate()
+	else: sprite34.material=null
 
 func setup_by_round(round_num: int, boss_mode := false) -> void:
 	is_boss = boss_mode
@@ -97,6 +103,7 @@ func setup_by_round(round_num: int, boss_mode := false) -> void:
 		shot_interval = maxf(1.05, 2.1 - wave_index * 0.025) * float(rules.spawn_interval_multiplier) + 0.1
 		cooldown=randf_range(0.55,1.35)
 
+var crowd_push:=Vector2.ZERO
 var iced:=0.0
 var enraged := false
 
@@ -114,7 +121,8 @@ func _process(delta: float) -> void:
 	if flash_remaining>0:
 		flash_remaining=maxf(0,flash_remaining-delta)
 		if flash_remaining<=0:
-			$AnimatedSprite2D.material.set_shader_parameter("flash_opacity",0)
+			if Main.mobile_lite: sprite34.self_modulate=Color.WHITE
+			else: sprite34.material.set_shader_parameter("flash_opacity",0)
 	if target == null or not is_instance_valid(target):
 		return
 	if stagger>0:
@@ -125,14 +133,18 @@ func _process(delta: float) -> void:
 	iced=maxf(0,iced-delta)
 	if iced>0 or get_tree().current_scene.freeze_time>0:
 		modulate = Color("#8ddfff")
-		$AnimatedSprite2D.speed_scale = 0.0
+		frozen34=true
+		sprite34.speed_scale=0.0
 		return
-	modulate = Color.WHITE
-	$AnimatedSprite2D.speed_scale = 1.0
+	if modulate!=Color.WHITE: modulate=Color.WHITE
+	if frozen34:
+		sprite34.speed_scale=1.0
+		frozen34=false
 	if is_boss and skill_tick(delta):
 		return
-	dir = (target.global_position - global_position).normalized()
-	var distance := global_position.distance_to(target.global_position)
+	var displacement:Vector2=target.global_position-global_position
+	var distance:=displacement.length()
+	dir=displacement/distance if distance>0 else Vector2.ZERO
 	if not is_boss:
 		special(delta,distance)
 	if enemy_type in ["ranged","mage"] and not is_boss:
@@ -150,11 +162,12 @@ func _process(delta: float) -> void:
 	elif sprint>0:
 		velocity = aim * 660.0
 	if Main.trials()&1 and sprint<=0: velocity*=1.2
+	if Main.mobile_lite and not is_boss and windup<=0 and sprint<=0: velocity+=crowd_push.limit_length(400.0)
 	if move_and_slide() and enemy_type in ["mage","ranged","medic"] and flank_lock<=0:
 		flank*=-1
 		flank_lock=0.48
 	flank_lock=maxf(0,flank_lock-delta)
-	$AnimatedSprite2D.flip_h=dir.x<0
+	if sprite34.flip_h!=(dir.x<0): sprite34.flip_h=dir.x<0
 
 func _fire_projectile(angle: float = 0.0) -> void:
 	var projectile = PROJECTILE_SCENE.instantiate()
@@ -215,7 +228,8 @@ func enemy_dead():
 	queue_free()
 
 func enemy_flash():
-	$AnimatedSprite2D.material.set_shader_parameter("flash_opacity", 1)
+	if Main.mobile_lite: sprite34.self_modulate=Color(1.8,1.8,1.8)
+	else: sprite34.material.set_shader_parameter("flash_opacity",1)
 	flash_remaining=0.1
 
 var cast_delay := 1.15

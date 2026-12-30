@@ -87,7 +87,7 @@ func select(i:int) -> void:
 		note.text="这位伙伴已经满级，请选择其他伙伴。" if lv>=5 else ("确认后由"+name_now+"出战" if deploy else "保留"+Main.PET_CONFIG[Main.selected_pet].name+"出战，"+name_now+"留在队伍中")+"    ·    "+Main.pet_stats(id,lv+1).description
 	else:
 		action.text="出战中" if active else "尚未招募" if lv==0 else "让"+name_now+"出战"
-		note.text=["擅长频繁攻击，能打出更多暴击。","稳定提高每次攻击的伤害。","每次拾取都能多带回金币。","拾取时额外获得经验，更快升级。","提高移动速度，方便绕开包围。"][i]
+		note.text=["擅长频繁攻击，能打出更多暴击。","稳定提高每次攻击的伤害。",Main.money("每次拾取都能多带回金币。"),Main.money("拾取时额外获得经验，更快升级。"),"提高移动速度，方便绕开包围。"][i]
 	UI.style(action,true,28,Color(TINT[i]))
 func confirm() -> void:
 	if committed or action.disabled or chosen<0: return

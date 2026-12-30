@@ -26,6 +26,21 @@ func _process(delta:float) -> void:
 		redraw_wait=0.08
 	queue_redraw()
 func paint_ground() -> void:
+	if Main.mobile_lite:
+		# Four bands of receding terrain instead of individual 24px tiles.
+		for j in range(4):
+			var light:=0.25+j*0.14
+			var tone:=Color(light,light,light*1.15)
+			var dx:=90*(4-j)
+			var dy:=60*(4-j)
+			for x in [-1,0,1]:
+				var left:int=x*696
+				for y in [-dy,576+dy-60]:
+					base.draw_texture_rect_region(ground,Rect2(left,y,696,60),Rect2(0,0,696,24),tone)
+			for x in [-dx,696+dx-90]:
+				base.draw_texture_rect_region(ground,Rect2(x,-dy+60,90,456+dy*2),Rect2(0,0,72,576),tone)
+		base.draw_texture(ground,Vector2.ZERO)
+		return
 	for x in range(-360,1056,24):
 		for y in range(-240,816,24):
 			if x>=0 and x<696 and y>=0 and y<576: continue

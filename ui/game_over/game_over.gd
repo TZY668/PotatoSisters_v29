@@ -25,7 +25,8 @@ func show_result(round_num: int, level: int, gold: int, victory:bool=false):
 		level_label.text="两岸的炮口，都还朝着天。   第 %d 波  /  Lv.%d"%[round_num,level]
 	else:
 		wave_label.text=Main.mode_label()+"   ·   第 %d 波"%round_num
-	gold_label.text = "当前金币：%s" % str(gold) + "\n进阶点数  +%d    可用 %d" % [Main.earned,Main.points()]
+	if Main.job==5: level_label.text=Main.realm_title()+"    ·    无瑕突破 %d 次"%Main.relic("perfect34")
+	gold_label.text = Main.money("当前金币：%s") % str(gold) + "\n进阶点数  +%d    可用 %d" % [Main.earned,Main.points()]
 	gold_label.text+="\n远征战绩 %d    无伤 %d 波"%[Main.relic("points22"),Main.relic("clean22")]
 	show()
 

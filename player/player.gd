@@ -38,7 +38,12 @@ func _ready():
 		selected_character = Main.selected_character
 	choosePlayer(selected_character)
 	if has_node("/root/Main"):
+		var fresh:=Main.pending_save.is_empty()
 		Main.apply_pending_save(self)
+		if Main.job==Main.XIAN:
+			Main.init_dao()
+			if fresh: gold+=8
+			Main.sync_dao(self)
 		Main.apply_pet_to_player(self)
 	_setup_pet_visual()
 
@@ -215,7 +220,12 @@ func _input(event):
 func _on_drop_item_area_body_entered(body):
 	if body.is_in_group('drop_item') and not body.canMoving:
 		self.gold += (1 + self.gold_get + pet_gold_bonus)
-		self.now_exp += (1 + self.exp_get + pet_exp_bonus) + (1 if Main.path_for(get_tree().current_scene.game_ui.now_round_num)==1 else 0)
+		var gain:int=1+exp_get+pet_exp_bonus+(1 if Main.path_for(get_tree().current_scene.game_ui.now_round_num)==1 else 0)
+		if Main.job==Main.XIAN:
+			Main.add_practice(self,gain)
+			body.canMoving=true
+			return
+		self.now_exp+=gain
 		if self.now_exp >= self.max_exp:
 			self.level += 1
 			heal(ceili(max_hp*0.2)+2*Main.relic("salve")+(1 if Main.tarot.has(12) and Main.tarot.has(14) else 0))

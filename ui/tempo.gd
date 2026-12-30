@@ -40,7 +40,7 @@ func _process(_delta: float) -> void:
 	chain.modulate = HONEY if hero.combo>0 else Color("#b2bad8")
 	mission.visible = enemies.hunt_wave
 	if enemies.hunt_wave:
-		mission.text = "王冠挑战完成  ·  结算 +10 金币" if enemies.hunted else "击败王冠精英  ·  额外 10 金币"
+		mission.text = Main.money("王冠挑战完成  ·  结算 +10 金币") if enemies.hunted else Main.money("击败王冠精英  ·  额外 10 金币")
 	var box=get_parent().get_parent().current_chest
 	treasure.visible=is_instance_valid(box)
 	target_dir=Vector2.ZERO
@@ -51,7 +51,7 @@ func _process(_delta: float) -> void:
 		else:
 			var next:Vector2=box.path[box.count] if box.opened else box.global_position
 			target_dir=hero.global_position.direction_to(next)
-			treasure.text=("追星  %d / %d  ·  每星刷新闪避" % [box.count,box.path.size()]) if box.opened else ["琥珀箱  ·  18 金币","霜晶箱  ·  群体冰冻","星辉箱  ·  疾风护盾"][box.kind]
+			treasure.text=("追星  %d / %d  ·  每星刷新闪避" % [box.count,box.path.size()]) if box.opened else [Main.money("琥珀箱  ·  18 金币"),"霜晶箱  ·  群体冰冻","星辉箱  ·  疾风护盾"][box.kind]
 	queue_redraw()
 
 func _draw() -> void:
