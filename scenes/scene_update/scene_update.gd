@@ -250,6 +250,10 @@ func gen_attr_choose(_refresh: bool = false):
 		var rich_text = "[color=green]+" + str(attr_val) + ("%" if key=="basic_hurt_multiple" else "") + "[/color] " + attr_data[key].group[attr_data[key].type].name
 		if key.begins_with("unlock_"):
 			rich_text = "[color=gold]解锁[/color] " + attr_data[key].group[attr_data[key].type].name.replace("解锁", "")
+		if key=="weapon_level":
+			rich_text="[color=#83ffd1]全武器 +1 级[/color]\n未满级普攻基础伤害 +50%"
+			attr_item.get_node("RichTextLabel").offset_top=0
+			attr_item.get_node("RichTextLabel").add_theme_font_size_override("normal_font_size",18)
 		attr_item.get_node("RichTextLabel").text = Main.money(rich_text)
 
 		attr_item.get_node("Button").pressed.connect(choose_attr.bind({

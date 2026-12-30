@@ -2,6 +2,7 @@ extends Control
 const PAD:=Vector2(235,786)
 const POS:=[Vector2(1795,910),Vector2(1620,910),Vector2(1795,730),Vector2(1620,730),Vector2(1795,555),Vector2(1620,555),Vector2(1450,100)]
 const TEXT:=["闪避","职业","星灵","变招","时间","支援","暂停"]
+var lights_on:=false
 var finger:=-1
 var arena
 var hero
@@ -21,6 +22,9 @@ func _notification(what:int) -> void:
 func _process(_dt:float) -> void:
 	visible=not get_tree().paused and not arena.is_game_over and not arena.get_node("scene_update").visible
 	if not visible and finger>=0: reset()
+	if visible and Main.job==5 and lights_on!=(Main.relic("lanterns")==3):
+		lights_on=not lights_on
+		queue_redraw()
 func _input(e:InputEvent) -> void:
 	if not is_visible_in_tree() or get_tree().paused: return
 	if not (e is InputEventScreenTouch or e is InputEventScreenDrag): return
@@ -69,4 +73,8 @@ func _draw() -> void:
 		var tint:=Color("#ffcf80") if i<2 else Color("#9df6e8")
 		draw_circle(c,73,Color("#151932bb"))
 		draw_arc(c,73,0,TAU,36,tint,3)
-		draw_string(ThemeDB.fallback_font,c+Vector2(-70,12),TEXT[i],HORIZONTAL_ALIGNMENT_CENTER,140,33,tint)
+		var label:String=TEXT[i]
+		if lights_on and i<2 and (i==0 or Main.active_ready()):
+			label="回澜" if i==0 else "断潮"
+			draw_arc(c,78,0,TAU,36,Color("#ffe4a1"),5)
+		draw_string(preload("res://art/tianwai.res"),c+Vector2(-70,12),label,HORIZONTAL_ALIGNMENT_CENTER,140,33,tint)

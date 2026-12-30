@@ -84,7 +84,7 @@ func _process(delta:float) -> void:
 	queue_redraw()
 
 func caption(s:String,x:int,y:int,w:int,px:int,col:Color) -> void:
-	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_CENTER,w,px,col)
+	draw_string(preload("res://art/tianwai.res"),Vector2(x,y),s,HORIZONTAL_ALIGNMENT_CENTER,w,px,col)
 
 func _draw() -> void:
 	var cream:=Color("#fff3d3")
@@ -129,8 +129,8 @@ func _draw() -> void:
 	var note:String="走近传送阵查看情报。选定后沿这条路线作战五波，直到下一位首领。" if near<0 else Main.money(NOTES[near])
 	if failed:
 		note="保存失败，尚未出发。请检查存储空间后重试。"
-	draw_string(ThemeDB.fallback_font,Vector2(364,929),note,HORIZONTAL_ALIGNMENT_LEFT,1380,32,cream)
-	draw_string(ThemeDB.fallback_font,Vector2(364,997),"WASD / 方向键移动   ·   点击阵台前往   ·   Esc 返回结算",HORIZONTAL_ALIGNMENT_LEFT,880,25,Color("#c0c4de"))
+	draw_string(preload("res://art/tianwai.res"),Vector2(364,929),note,HORIZONTAL_ALIGNMENT_LEFT,1380,32,cream)
+	draw_string(preload("res://art/tianwai.res"),Vector2(364,997),"WASD / 方向键移动   ·   点击阵台前往   ·   Esc 返回结算",HORIZONTAL_ALIGNMENT_LEFT,880,25,Color("#c0c4de"))
 	if near>=0:
 		draw_rect(Rect2(1260,950,330,74),tint)
 		caption("E  /  确认传送",1260,998,330,30,Color("#18152b"))

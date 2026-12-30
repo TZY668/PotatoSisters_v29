@@ -125,19 +125,11 @@ func finish_prize(note:String) -> void:
 	if Main.pet_ticket:
 		show_pets()
 
-var album:=preload("res://ui/card_album.gd").new()
 var deck_mode := false
-var expand_btn := Button.new()
 var goods_mode := false
-var tabs := HBoxContainer.new()
-var aisle:=ScrollContainer.new()
-var supplies: Button
 var pause_layer: CanvasLayer
 var pause_panel: PanelContainer
-var shop_panel: PanelContainer
-var shop_gold: Label
-var shop_status: Label
-var shop_rows: Dictionary = {}
+var shop_panel: Control
 var pause_status: Label
 var pause_previous_state: bool = false
 var pause_shade: ColorRect
@@ -421,8 +413,7 @@ func enter_route(id:int) -> void:
 	CampUI.words(dusk,"第 %d — %d 波   ·   %s"%[wave+1,wave+5,Main.PATH_NAMES[id]],Rect2(0,552,1920,56),29,Color("#b6eae2"))
 	if not Main.endless:
 		var ch:=clampi(int(wave/5),0,3)
-		CampUI.words(dusk,("仙传 · 借月还山    /    "+arts.CHAPTERS[ch]) if Main.job==5 else "第一章 · 天外来客    /    "+Main.CHAPTERS[ch],Rect2(0,354,1920,66),36,CampUI.SEA)
-		CampUI.words(dusk,arts.POEM[ch] if Main.job==5 else Main.DISPATCHES[ch].replace("\n","  "),Rect2(0,658,1920,62),29,CampUI.TEXT)
+		CampUI.words(dusk,("仙传 · 断剑归舟    /    "+arts.CHAPTERS[ch]) if Main.job==5 else "第一章 · 天外来客    /    "+Main.CHAPTERS[ch],Rect2(0,354,1920,66),36,CampUI.SEA)
 	for line in dusk.get_children():
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	SoundManager.play_sfx("charge",-10,1.25)
@@ -436,7 +427,7 @@ func enter_route(id:int) -> void:
 	if camera:
 		camera.reset_smoothing()
 	var reveal:=curtain.create_tween().set_trans(Tween.TRANS_SINE)
-	reveal.tween_interval(0.42 if Main.endless else 1.85)
+	reveal.tween_interval(0.42 if Main.endless else 0.75)
 	reveal.tween_property(dusk,"modulate:a",0.0,0.42)
 	await reveal.finished
 	curtain.queue_free()
@@ -588,7 +579,7 @@ func update_deck_label() -> void:
 	CampUI.words(readout,"武器面板    %d / 6"%player.weapon_count,Rect2(0,0,510,54),30,CampUI.SEA)
 	CampUI.words(readout,"武器及等级",Rect2(5,59,216,39),21,CampUI.SOFT)
 	CampUI.words(readout,"间隔",Rect2(236,59,130,39),21,CampUI.SOFT,true)
-	CampUI.words(readout,"伤害",Rect2(370,59,138,39),21,CampUI.SOFT,true)
+	CampUI.words(readout,"基础 → 下级",Rect2(356,59,155,39),19,CampUI.SOFT,true)
 	var guns:Array=player.now_weapons.get_children()
 	for i in range(6):
 		var y:=105+i*59
@@ -603,10 +594,11 @@ func update_deck_label() -> void:
 		CampUI.icon(readout,preload("res://ui/ink.gd").texture(sprite,hue),Rect2(13,y+6,45,41))
 		CampUI.words(readout,weapon_name+"  Lv.%d"%gun.rank,Rect2(69,y,180,53),21,hue)
 		CampUI.words(readout,"%.3f 秒"%gun.timer.wait_time,Rect2(236,y,130,53),21,CampUI.TEXT,true)
-		var damage:="%.2f"%Main.outgoing_damage(player,gun.attack_base())
-		if Main.job==2 and gun.pellet_count>1: damage+=" ×%d"%gun.pellet_count
-		CampUI.words(readout,damage,Rect2(370,y,138,53),21,CampUI.HONEY,true)
-	CampUI.words(readout,"含属性与伙伴加成，未计暴击和减伤",Rect2(0,466,510,41),20,CampUI.SOFT,true)
+		var damage:="%.2f → %.2f"%[gun.attack_base(),gun.attack_base()*1.5] if gun.rank<5 else "%.2f · 满级"%gun.attack_base()
+		CampUI.words(readout,damage,Rect2(353,y,160,53),18,CampUI.HONEY,true)
+	CampUI.words(readout,"每级单次基础伤害 +50%  ·  上限 Lv.5",Rect2(0,461,510,26),19,CampUI.SOFT,true)
+	var boost:="最高等级提升时，右键基础伤害 +35%"+("，剑雨 +24%" if Main.job==5 else "")
+	CampUI.words(readout,boost,Rect2(0,487,510,26),18,CampUI.SEA,true)
 	refresh_toggles()
 
 func refresh_toggles() -> void:
@@ -769,111 +761,9 @@ func _return_to_menu_from_pause() -> void:
 	get_tree().change_scene_to_file("res://ui/main_menu/main_menu.tscn")
 
 func _build_pet_shop() -> void:
-	shop_panel = _center_panel(1080, 1064)
-	pause_shade.add_child(album)
-	album.hide()
-	shop_panel.visibility_changed.connect(func():
-		album.visible=shop_panel.visible and deck_mode)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	shop_panel.add_child(column)
-	var heading := Label.new()
-	heading.text = "战备商店"
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 40)
-	heading.add_theme_color_override("font_color", Color("#83f9e7"))
-	column.add_child(heading)
-	shop_gold = Label.new()
-	shop_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	shop_gold.add_theme_font_size_override("font_size", 25)
-	column.add_child(shop_gold)
-	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_child(tabs)
-	for i in range(4):
-		var button := Button.new()
-		button.text = ["属性饰品","道具背包","明牌选购","卡槽管理"][i]
-		CampUI.style(button,false,23,CampUI.SEA)
-		button.custom_minimum_size = Vector2(226,54)
-		button.add_theme_font_size_override("font_size",24)
-		button.pressed.connect(_tab.bind(i))
-		tabs.add_child(button)
-		if i==2:
-			supplies = button
-	aisle.follow_focus=true
-	aisle.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	aisle.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	column.add_child(aisle)
-	var listing:=VBoxContainer.new()
-	listing.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	listing.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	listing.alignment=BoxContainer.ALIGNMENT_CENTER
-	listing.add_theme_constant_override("separation",6)
-	aisle.add_child(listing)
-	for id in SHOP_ROWS:
-		var data: Dictionary = Main.get_pet_config(id)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		row.custom_minimum_size = Vector2(0, 64)
-		listing.add_child(row)
-		row.draw.connect(func():
-			var hot:bool=row.get_rect().has_point(row.get_parent().get_local_mouse_position())
-			var stripe:=Color("#284368") if hot else (Color("#192b46") if row.get_index()%2==0 else Color("#15243b"))
-			row.draw_rect(Rect2(Vector2.ZERO,row.size),stripe)
-			row.draw_rect(Rect2(0,0,4,row.size.y),Color("#60e2d0") if hot else Color("#45537b")))
-		row.mouse_entered.connect(row.queue_redraw)
-		row.mouse_exited.connect(row.queue_redraw)
-		var portrait:=TextureRect.new()
-		portrait.texture=preload("res://ui/card_album.gd").icon(SHOP_ROWS.find(id))
-		portrait.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-		portrait.custom_minimum_size=Vector2(54,54)
-		portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.stretch_mode=TextureRect.STRETCH_SCALE
-		portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		portrait.hide()
-		row.add_child(portrait)
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var name_label := Label.new()
-		name_label.text = str(data["name"])
-		name_label.add_theme_font_size_override("font_size", 24)
-		info.add_child(name_label)
-		var detail := Label.new()
-		detail.text = str(data["description"])
-		detail.add_theme_font_size_override("font_size", 22)
-		detail.add_theme_color_override("font_color", Color("#c8d9df"))
-		detail.custom_minimum_size.x = 460
-		detail.add_theme_font_size_override("font_size", 19)
-		info.add_child(detail)
-		var buy := Button.new()
-		buy.custom_minimum_size = Vector2(210, 58)
-		buy.add_theme_font_size_override("font_size", 26)
-		buy.pressed.connect(_select_row.bind(id))
-		row.add_child(buy)
-		var remove:=Button.new()
-		remove.text="卸下一张"
-		remove.add_theme_font_size_override("font_size",23)
-		remove.custom_minimum_size=Vector2(145,55)
-		remove.pressed.connect(unequip_one.bind(SHOP_ROWS.find(id)))
-		row.add_child(remove)
-		shop_rows[id] = [buy,name_label,detail,remove,portrait]
-	shop_status = Label.new()
-	shop_status.text = "已购买的宠物可免费切换，同一时间仅一只伙伴生效。"
-	shop_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	shop_status.add_theme_font_size_override("font_size", 22)
-	column.add_child(shop_status)
-	expand_btn.custom_minimum_size = Vector2(0,52)
-	expand_btn.add_theme_font_size_override("font_size",23)
-	expand_btn.pressed.connect(expand_slots)
-	column.add_child(expand_btn)
-	var back := Button.new()
-	back.text = "返回   Esc"
-	CampUI.style(back,false,23,CampUI.SEA)
-	back.custom_minimum_size = Vector2(0, 62)
-	back.add_theme_font_size_override("font_size", 25)
-	back.pressed.connect(_close_pet_shop)
-	column.add_child(back)
+	shop_panel=preload("res://ui/outfitter.gd").new()
+	shop_panel.arena=self
+	pause_shade.add_child(shop_panel)
 	shop_panel.hide()
 
 const SHOP_ROWS = ["cat","dog","mouse","rabbit","fox","time","step","echo","chart"]
@@ -916,8 +806,7 @@ func _open_pet_shop(pets: bool = false) -> void:
 		pause_shade.add_child(party)
 		return
 	shop_panel.show()
-	_refresh_pet_shop()
-	focus_shop()
+	shop_panel.browse(0)
 
 func _close_pet_shop() -> void:
 	if is_instance_valid(party):
@@ -928,6 +817,7 @@ func _close_pet_shop() -> void:
 	update_deck_label()
 	shop_panel.hide()
 	pause_panel.show()
+
 	if $scene_update.visible:
 		$scene_update.load_player_attr()
 		$scene_update.continue_btn.text = Main.next_caption(game_ui.now_round_num)
@@ -947,187 +837,73 @@ func _tab(id: int) -> void:
 		return
 	deck_mode = id==3
 	goods_mode = id==1
-	_refresh_pet_shop()
-	focus_shop()
+	shop_panel.browse(id)
 
-func focus_shop() -> void:
-	aisle.scroll_vertical=0
-	for key in SHOP_ROWS:
-		var b:Button=shop_rows[key][0]
-		if b.is_visible_in_tree() and not b.disabled:
-			b.grab_focus()
-			return
-	tabs.get_child(0 if goods_mode or deck_mode else 1).grab_focus()
+func accessory_index(n:int) -> int:
+	if n==5: return 7
+	if n==4: return [4,5,6,8,9,10][Main.job]
+	return n
 
 func cost(n: int) -> int:
 	return int(Main.GOODS[n][2]) + (Main.pack.size()-3)*12 if n==4 else int(Main.GOODS[n][2])
 
-func expand_slots() -> void:
-	if not deck_mode or Main.capacity>=5 or player.gold<Main.expand_price():
-		return
-	player.gold -= Main.expand_price()
-	Main.capacity += 1
-	_save_from_pause()
-	_refresh_pet_shop()
-
-func _refresh_pet_shop() -> void:
-	album.visible=deck_mode and shop_panel.visible
-	album.queue_redraw()
-	expand_btn.visible = deck_mode
-	expand_btn.disabled = Main.capacity>=5 or player.gold<Main.expand_price()
-	expand_btn.text = "卡槽已达上限" if Main.capacity>=5 else Main.money("扩槽芯片   ·   %d 金币    /    增加 1 格") % Main.expand_price()
-	tabs.get_child(3).disabled = deck_mode
-	tabs.visible = not pets_mode
-	supplies.disabled = not $scene_update.visible or is_instance_valid($scene_update.station)
-	supplies.text = "结算时选卡" if not $scene_update.visible else "明牌选购"
-	tabs.get_child(0).disabled = not goods_mode and not deck_mode
-	tabs.get_child(1).disabled = goods_mode
-	var active_tab:=3 if deck_mode else 1 if goods_mode else 0
-	for i in range(4):
-		var tab:Button=tabs.get_child(i)
-		CampUI.style(tab,false,23,CampUI.SEA)
-		if i==active_tab:
-			tab.add_theme_color_override("font_disabled_color",CampUI.SEA)
-			tab.get_theme_stylebox("disabled").border_color=CampUI.SEA
-	shop_panel.get_child(0).get_child(0).text = ["战备商店  /  饰品","战备商店  /  随身补给","","星光卡册  /  配装"][active_tab]
+func shop_commit(note:String) -> void:
 	game_ui.gold.text=str(player.gold)+(" 灵石" if Main.job==5 else "")
-	shop_gold.add_theme_color_override("font_color",CampUI.HONEY)
-	shop_gold.text = Main.money("%s    /    第 %d 波    /    %d 金币") % [Main.JOBS[Main.job],game_ui.now_round_num,player.gold]
-	var switch_now:=Main.auto_pet() or Main.selected_pet=="none"
-	var pet_note:="首领奖励 · 招募或升级一次，选中后立即出战" if switch_now else "首领奖励 · 招募或升级一次，保留当前出战伙伴。可在 Esc 设置中开启自动切换。"
-	shop_status.text = (pet_note if Main.pet_ticket else "击败首领可招募或升级伙伴。平时可免费切换，只有出战伙伴生效。") if pets_mode else Main.money("← → 切换分类    ·    同款每件加价 4 金币，每两波另加 1 金币。")
-	if goods_mode:
-		shop_status.text = "← → 切换分类    ·    快捷栏 %d / %d    ·    战斗中按数字键使用" % [Main.pack.size()-Main.pack.count(-1),Main.pack.size()]
-	if deck_mode:
-		shop_status.text = "已装备 %d / %d    ·    同名可叠加，优先高品质。功能卡合计最多 5 级" % [Main.deck.size(),Main.capacity]
-	for n in range(9):
-		var id: String = SHOP_ROWS[n]
-		var row: Array = shop_rows[id]
-		var btn: Button = row[0]
-		row[4].visible=not pets_mode
-		var glyph:int=n if deck_mode else ([1,7,3,5,4,6][mini(n,5)] if goods_mode else [0,1,3,4,6,8][mini(n,5)])
-		if not goods_mode: row[4].texture=preload("res://ui/card_album.gd").icon(glyph)
-		if not deck_mode and not pets_mode and n==4:
-			row[4].texture=preload("res://ui/ink.gd").texture("bag" if goods_mode else ["bow","sword","pistol","staff","volt","jade"][Main.job])
-		if goods_mode and n<6:
-			row[4].texture=preload("res://ui/item_icon.gd").picture(n)
-		row[1].add_theme_color_override("font_color",CampUI.TEXT)
-		CampUI.style(btn,false,21,CampUI.SEA)
-		CampUI.style(row[3],false,20)
+	game_ui.refresh_items()
+	if $scene_update.visible:
+		$scene_update.load_player_attr()
+		$scene_update.refresh_dao()
+	var saved:=_save_from_pause()
+	SoundManager.play_sfx("pet_purchase",-11,1.05)
+	shop_panel.receipt(note if saved or Main.testing() else "变更已生效，存档失败，请手动保存")
 
-		row[3].visible=deck_mode
-		row[3].disabled=not Main.deck.has(n)
-		btn.get_parent().visible = n<5 or (n==5 and not pets_mode) or deck_mode or (goods_mode and n<6)
-		if not btn.get_parent().visible:
-			continue
-		if deck_mode:
-			var owned:=Main.grades_for(n)
-			var count:=Main.deck.count(n)
-			var power:=Main.equipped_power(n)
-			row[1].text=Main.TITLES[n]+"   已装备 %d / 持有 %d"%[count,owned.size()]
-			if n<5:
-				row[2].text="%s +%d"%[Main.money(Main.BONUSES[n]),power*Main.UNITS[n]]
-			elif n==5:
-				row[2].text="每秒消耗 %.1f%%    ·    最低 2.5%%"%Main.drain_rate()
-			elif n==6:
-				row[2].text="闪避冷却 -%.2f 秒，最低 1.2 秒"%(0.15*power)
-			elif n==7:
-				row[2].text="每波连击刷新次数 +%d，上限 6 次"%power
-			else:
-				row[2].text="宝箱出现率 +%d%%"%(2*power)
-			btn.disabled=count>=owned.size() or Main.deck.size()>=Main.capacity
-			btn.text="未获得" if owned.is_empty() else "已穿戴全部" if count>=owned.size() else "卡槽已满" if btn.disabled else "装备 "+Main.QUALITIES[owned[count]-1]
-		elif goods_mode:
-			row[1].text = Main.GOODS[n][0]+("    ×%d"%Main.pack.count(n) if n!=4 else "   %d / 5"%Main.pack.size())
-			row[2].text = Main.GOODS[n][1]
-			var full: bool = Main.pack.size()>=5 if n==4 else not Main.pack.has(-1)
-			btn.disabled = full or player.gold<cost(n)
-			if full: btn.text="已满级" if n==4 else "背包已满"
-			else: quote_item(btn,cost(n))
-		elif pets_mode:
-			var cfg: Dictionary = Main.get_pet_config(id)
-			var rank_now := Main.pet_level(id)
-			row[1].text = cfg.name+("   最高品质 %d / 5" % rank_now if rank_now else "   ·   未招募")+("    出战中" if Main.selected_pet==id else "")
-			row[2].text = cfg.description
-			if Main.pet_ticket:
-				btn.disabled = rank_now>=5
-				btn.text = "已满级" if rank_now>=5 else "升至 Lv.%d" % (rank_now+1) if rank_now else ("招募并出战" if switch_now else "仅招募")
-				if rank_now>0 and rank_now<5:
-					row[2].text += "   →   "+Main.pet_stats(id,rank_now+1).description
-			else:
-				btn.disabled = Main.selected_pet==id or rank_now==0
-				btn.text = "出战中" if Main.selected_pet==id else "更换" if rank_now else "未获得"
-		else:
-			var i: int = n if n < 4 else (7 if n==5 else ([4,5,6,8,9,10][Main.job]))
-			var count: int = Main.stock.get(i,0)
-			row[1].text = "%s    ×%d" % [ITEMS[i][0],count]
-			row[2].text = Main.money(ITEMS[i][1])
-			var capped: bool = i >= 4 and count >= 5
-			btn.disabled = capped or player.gold < price(i)
-			if i<4:
-				var current:int=player[ITEMS[i][2]]
-				row[2].text+="     ·     %d → %d"%[current,current+ITEMS[i][3]]
-			if capped: btn.text="已满级"
-			else: quote_item(btn,price(i))
-
-func quote_item(btn:Button,fee:int) -> void:
-	var after:int=player.gold-fee
-	btn.disabled=after<0
-	btn.text=Main.money("%d 金  ·  余 %d")%[fee,after] if after>=0 else Main.money("%d 金  ·  差 %d")%[fee,-after]
-	CampUI.style(btn,after>=0,21,CampUI.SEA)
+func expand_slots() -> void:
+	if not shop_panel.visible or not deck_mode or Main.capacity>=5 or player.gold<Main.expand_price(): return
+	var spent:=Main.expand_price()
+	player.gold-=spent
+	Main.capacity+=1
+	shop_commit(Main.money("卡槽扩至 %d 格    −%d 金币")%[Main.capacity,spent])
 
 func unequip_one(id:int) -> void:
-	if deck_mode and Main.equip_card(player,id,true):
-		_refresh_pet_shop()
-		_save_from_pause()
+	if shop_panel.visible and deck_mode and Main.equip_card(player,id,true):
+		shop_commit("已卸下  "+Main.TITLES[id])
 
-func _select_row(id: String) -> void:
+func _select_row(id:String) -> void:
+	var n:=SHOP_ROWS.find(id)
+	if n<0: return
+	if pets_mode:
+		if not Main.equip(player,id): return
+		SoundManager.play_sfx("pet_purchase",-8)
+		_save_from_pause()
+		if not Main.pet_ticket: _close_pet_shop()
+		return
+	if not shop_panel.visible or not pause_layer.visible: return
 	if deck_mode:
-		if not Main.equip_card(player,SHOP_ROWS.find(id)):
-			return
-	elif goods_mode:
-		var n: int = SHOP_ROWS.find(id)
-		var fee: int = cost(n)
-		if player.gold<fee:
-			return
+		if Main.equip_card(player,n): shop_commit("已装备  "+Main.TITLES[n])
+		return
+	if n>=6: return
+	var idx:=accessory_index(n)
+	var fee:=cost(n) if goods_mode else price(idx)
+	if player.gold<fee: return
+	if goods_mode:
 		if n==4:
-			if Main.pack.size()>=5:
-				return
+			if Main.pack.size()>=5: return
 			Main.pack.append(-1)
 		else:
-			var empty: int = Main.pack.find(-1)
-			if empty<0:
-				return
-			Main.pack[empty] = n
-		player.gold -= fee
-	elif pets_mode:
-		if not Main.equip(player,id):
-			return
+			var empty:=Main.pack.find(-1)
+			if empty<0: return
+			Main.pack[empty]=n
 	else:
-		var i: int = SHOP_ROWS.find(id)
-		if i == 5:
-			i=7
-		elif i == 4:
-			i = [4,5,6,8,9,10][Main.job]
-		var count: int = int(Main.stock.get(i,0))
-		if player.gold < price(i) or (i >= 4 and count >= 5):
-			return
-		player.gold -= price(i)
-		Main.stock[i] = count + 1
-		if i < 4:
-			player[ITEMS[i][2]] += ITEMS[i][3]
-			if i == 1:
-				player.now_hp += 3
+		var count:=int(Main.stock.get(idx,0))
+		if idx>=4 and count>=5: return
+		Main.stock[idx]=count+1
+		if idx<4:
+			player[ITEMS[idx][2]]+=ITEMS[idx][3]
+			if idx==1: player.now_hp+=3
 		player.now_weapons.refresh_weapon_level()
-	SoundManager.play_sfx("pet_purchase", -8.0)
-	if not pets_mode:
-		_refresh_pet_shop()
-		if not deck_mode:
-			var title:String=shop_rows[id][1].text.split("    ")[0]
-			shop_status.text=Main.money("已购  ·  %s     /     余额 %d 金     /     ← → 切换分类")%[title,player.gold]
-	_save_from_pause()
-	if pets_mode and not Main.pet_ticket:
-		_close_pet_shop()
+	player.gold-=fee
+	var title:String=Main.GOODS[n][0] if goods_mode else ITEMS[idx][0]
+	shop_commit(Main.money("已购  %s    −%d 金币")%[title,fee])
 
 func _spawn_treasure_chest() -> void:
 	if is_instance_valid(current_chest):

@@ -26,7 +26,10 @@ const TONES = {
 	"cat":["ffac35","cd6327","58d4c4"], "dog":["d89148","824330","eb5148"],
 	"mouse":["a5a8ce","7175a4","ffc448"], "rabbit":["fff2ed","dbadc3","e26597"],
 	"fox":["f47e32","ad442b","62c4fc"]}
+static var sprites:Dictionary={}
 static func sprite(id: String, frame: int = 0, tiny: bool = false, role: int = -1) -> Texture2D:
+	var cache_key:="%s/%d/%d/%d"%[id,frame,int(tiny),role]
+	if sprites.has(cache_key): return sprites[cache_key]
 	var colors: Array = TONES[id]
 	var palette := {"#":Color("#291e32"),"o":Color(colors[0]),"s":Color(colors[1]),"w":Color("#fff5d8"),"r":Color(colors[2]),"y":Color("#ffdb50"),"p":Color("#ff9295")}
 	var img := Image.create(28,28,false,Image.FORMAT_RGBA8)
@@ -100,7 +103,8 @@ static func sprite(id: String, frame: int = 0, tiny: bool = false, role: int = -
 		img.fill_rect(Rect2i(18,16+bob,3,1),palette["p"])
 	if not tiny and role>=0:
 		dress(img,id,role,frame,bob)
-	return ImageTexture.create_from_image(img)
+	sprites[cache_key]=ImageTexture.create_from_image(img)
+	return sprites[cache_key]
 
 # Outfit stamps are baked into each sprite frame; weapons belong to the menu only.
 static func dress(img: Image,id: String,role: int,frame: int,bob: int) -> void:

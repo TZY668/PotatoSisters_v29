@@ -289,7 +289,7 @@ func _draw() -> void:
 	var key:String=["bow","sword",weapon_type,"staff","volt","jade"][Main.job]
 	var tint:=Color(Main.HUES[clampi(rank,1,5)-1])
 	var sprite:=preload("res://ui/ink.gd").texture(key,tint)
-	var dims:=sprite.get_size()*minf(0.86,19.0/sprite.get_width())
+	var dims:=sprite.get_size()*minf(23.0/sprite.get_width(),20.0/sprite.get_height())
 	var recoil:=clampf(flash/0.09,0.0,1.0) if Main.job==2 else 0.0
 	var tilt:float=sin(PI*clampf(flash/0.28,0,1))*0.75 if Main.job==1 else 0.0
 	draw_set_transform(Vector2(-1.2*recoil,0),tilt,Vector2(1,-1 if cos(rotation)<0 else 1))

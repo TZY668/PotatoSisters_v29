@@ -33,6 +33,7 @@ static func words(parent:Node,t:String,r:Rect2,px:int,col:Color=TEXT,center:=fal
 	parent.add_child(l)
 	return l
 static func style(b:Button,active:bool,px:int,accent:Color=HONEY) -> void:
+	b.begin_bulk_theme_override()
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",px)
 	b.add_theme_color_override("font_focus_color",NAVY if active else TEXT)
@@ -55,6 +56,7 @@ static func style(b:Button,active:bool,px:int,accent:Color=HONEY) -> void:
 		else:
 			b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("#9092ac") if state=="disabled" else NAVY if active else TEXT)
 		b.add_theme_stylebox_override(state,s)
+	b.end_bulk_theme_override()
 static func icon(parent:Node,tex:Texture2D,r:Rect2) -> TextureRect:
 	var pic:=TextureRect.new()
 	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

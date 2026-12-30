@@ -10,11 +10,8 @@ func _ready() -> void:
 	process_mode=Node.PROCESS_MODE_WHEN_PAUSED
 	add_child(root)
 	root.size=Vector2(1920,1080)
-	var sky:=preload("res://ui/west.gd").new()
-	var art:=sky.landscape(true)
-	sky.border_scene(8)
 	var bg:=TextureRect.new()
-	bg.texture=load("res://art/xian.png") if Main.job==5 else ImageTexture.create_from_image(art)
+	bg.texture=preload("res://art/xian.png") if Main.job==5 else preload("res://art/panels/panel6.png")
 	bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	bg.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	bg.size=root.size
@@ -31,10 +28,10 @@ func _ready() -> void:
 			stripe.size=Vector2(46,4)
 			root.add_child(stripe)
 	UI.words(root,"仙 传    ◆    初 幕" if Main.job==5 else "第一章    ◆    初幕",Rect2(560,344,800,86),40,UI.SEA,true)
-	title=UI.words(root,"借月还山" if Main.job==5 else "天外来客",Rect2(160,432,1600,181),131,UI.HONEY,true)
+	title=UI.words(root,"断剑归舟" if Main.job==5 else "天外来客",Rect2(160,432,1600,181),131,UI.HONEY,true)
 	title.add_theme_constant_override("outline_size",15)
 	title.add_theme_color_override("font_outline_color",Color("#351c43"))
-	UI.words(root,"剑名照夜     /     满剑意按 E，万剑归宗。" if Main.job==5 else "界桥西岸     /     守住桥头，护送第一批伤员。",Rect2(225,665,1470,72),32,UI.TEXT,true)
+	UI.words(root,"守住桥头    /    每第三剑点灯，满三灯闪避可放出三把追剑。" if Main.job==5 else "界桥西岸     /     守住桥头，护送第一批伤员。",Rect2(225,665,1470,72),32,UI.TEXT,true)
 	UI.words(root,"空格或点击继续",Rect2(666,944,588,56),23,UI.SOFT,true)
 func _process(dt:float) -> void:
 	elapsed+=dt

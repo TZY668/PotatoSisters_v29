@@ -39,7 +39,7 @@ func focus(i:int) -> void:
 	selected=i
 	queue_redraw()
 func line_at(s:String,x:int,y:int,w:int,sz:int,c:Color) -> void:
-	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_CENTER,w,sz,c)
+	draw_string(preload("res://art/tianwai.res"),Vector2(x,y),s,HORIZONTAL_ALIGNMENT_CENTER,w,sz,c)
 func plate(r:Rect2,c:Color) -> void:
 	draw_rect(r,Color("#0f1027"))
 	draw_rect(r.grow(-3),c,false,3)

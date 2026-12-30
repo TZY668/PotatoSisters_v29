@@ -25,7 +25,7 @@ const DATA={
 	"ward":["守星结界","新增被动","右键技能附带短暂无敌",1],
 	"life":["双国徽章","生存属性","最大生命与当前生命 +%d",1],
 	"power":["星火结晶","攻击属性","基础伤害 +%d",0],
-	"weapon":["星锻核心","武器强化","全部武器提升 1 级",4],
+	"weapon":["星锻核心","武器强化","全武器升一级，基础伤害 +50%",4],
 	"extra":["双生武装","新增武器","额外装备 1 把独立武器",5],
 	"wind":["天隼弓弦","游侠专属","光束攻击间隔再缩短 7%",3],
 	"moon":["弦月刀镡","剑士专属","挥斩半径 +28",4],
@@ -157,7 +157,7 @@ func _ready() -> void:
 			art.scale=Vector2(4.5,4.5)
 			if Main.job==5:
 				art.texture=preload("res://ui/ink.gd").texture("jade")
-				art.scale=Vector2(7,7)
+				art.scale=Vector2(3.2,3.2)
 				art.position=Vector2(133,143)
 			text_at(b,"%s  Lv.%d → %d"%[Main.ACTIVE_NAMES[Main.job],lv,lv+1],269,32,Color("#fff5de"))
 			text_at(b,entry.desc,329,21,tint)

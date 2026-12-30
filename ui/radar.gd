@@ -97,4 +97,4 @@ func _draw() -> void:
 		var x:=17+i*69
 		var c:=Color(["51ffda","ff666e","ed9bff","ffce58"][i])
 		dot(Vector2(x,245),4,c)
-		draw_string(ThemeDB.fallback_font,Vector2(x+9,252),["自己","敌人","强敌","宝物"][i],HORIZONTAL_ALIGNMENT_LEFT,49,18,c)
+		draw_string(preload("res://art/tianwai.res"),Vector2(x+9,252),["自己","敌人","强敌","宝物"][i],HORIZONTAL_ALIGNMENT_LEFT,49,18,c)

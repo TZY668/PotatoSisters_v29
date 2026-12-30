@@ -34,7 +34,8 @@ func _process(_delta: float) -> void:
 		redraw_wait=0.09
 	var fire: bool = Main.deck.has(0) and Main.deck.has(1)
 	var swift: bool = Main.deck.has(3) and Main.deck.has(4)
-	title.text = "空格  %s   %s" % [("烈焰" if fire else "")+("疾风" if swift else "")+hero.DASH_NAMES[Main.job], "就绪" if hero.dash_cooldown<=0 else "%.1f 秒" % hero.dash_cooldown]
+	var name37:String="回澜" if Main.job==5 and Main.relic("lanterns")==3 else hero.DASH_NAMES[Main.job]
+	title.text = ("闪避  %s   %s" if Main.mobile_lite else "空格  %s   %s") % [("烈焰" if fire else "")+("疾风" if swift else "")+name37, "就绪" if hero.dash_cooldown<=0 else "%.1f 秒" % hero.dash_cooldown]
 	title.modulate = HONEY if fire else AQUA
 	chain.text = "%d 连击  ·  三连刷新剩 %d/%d" % [hero.combo,maxi(0,hero.reset_limit()-hero.resets_used),hero.reset_limit()]
 	chain.modulate = HONEY if hero.combo>0 else Color("#b2bad8")

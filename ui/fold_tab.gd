@@ -32,7 +32,7 @@ func fit(fold:bool) -> void:
 	compact=fold
 	size=Vector2(82,78) if compact else Vector2(56,56)
 	position=[Vector2(34,303),Vector2(34,553),Vector2(34,972)][index] if compact else [Vector2(450,303),Vector2(444,553),Vector2(406,903)][index]
-	tooltip_text=("展开" if compact else "收起")+["子弹时间与职业技能","星灵","底部状态和背包"][index]+"  ["+["T","Y","B"][index]+"]"
+	tooltip_text=("展开" if compact else "收起")+["子弹时间与职业技能","星灵","底部状态和背包" if Main.mobile_lite else "底部状态与道具名称"][index]+"  ["+["T","Y","B"][index]+"]"
 	queue_redraw()
 func _draw() -> void:
 	var hue:=Color("#ffda85") if is_hovered() else Color(["83eedc","b69cff","ffbd84"][index])

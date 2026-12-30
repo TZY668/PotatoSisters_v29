@@ -51,7 +51,7 @@ func apply_choice(op:String,id:int) -> void:
 	else:
 		if op=="advance":
 			var ok:=prev!=Main.relic("cult")
-			message=("破境成功    "+Main.realm_title()+"    下波剑意 +40"+("    生命上限 +6，基础伤害 ×1.30" if full else "")) if ok else "未能破境。修为与丹效保留，下次成功率增加 20 个百分点。"
+			message=Main.realm_title()+"    "+Main.breakthrough_text(prev,full) if ok else "未能破境。修为与丹效保留，下次成功率增加 20 个百分点。"
 			var fx:=preload("res://ui/ascension.gd").new()
 			add_child(fx)
 			fx.start(ok,full,message)
@@ -75,21 +75,28 @@ func render() -> void:
 	var st:=Main.relic("cult")
 	var grade:=Main.relic("root33")
 	var elem:=Main.relic("element")
-	var xp:=Main.relic("practice")
 	var next:=Main.root_grade(wave+1)
 	var ready:=Main.barrier()
 	line("界桥修行院    /    第 %d 波"%wave,90,41,780,47,GOLD,78)
-	line("灵石  %d     ·     本波收入  +%d 灵石   +%d 修为"%[hero.gold,Main.relic("income"),Main.relic("gained")],965,60,864,27,MINT)
+	line("灵石 %d    ·    本波 +%d 灵石   +%d 修为"%[hero.gold,Main.relic("income"),Main.relic("gained")],786,60,614,27,MINT)
+	var loom:=Button.new()
+	loom.name="Tassels"
+	loom.position=Vector2(1438,46)
+	loom.size=Vector2(394,82)
+	loom.text="剑穗坊    /    "+Main.TASSELS[Main.relic("knot")]
+	UI.style(loom,true,28,MINT)
+	sheet.add_child(loom)
+	loom.pressed.connect(open_loom)
 	UI.panel(sheet,Rect2(86,156,716,735),INK,Color("#548886"))
 	UI.panel(sheet,Rect2(832,156,1000,735),INK,Color("#92744d"))
 	line("丹田    /    第 %d 层    ·    上限 %d 层"%[Main.layer(),Main.layer_limit()],136,191,570,25,MINT)
 	line(Main.realm_title(),132,260,620,58,GOLD,86)
 	var lv:=Main.layer()
 	var cap:=Main.layer_limit()
-	line("本层圆满" if lv==cap else "本层修为   %d / %d"%[xp%Main.step_cost(),Main.step_cost()],136,355,600,26)
+	line("本层圆满" if lv==cap else "本层修为   %d / %d"%[hero.now_exp,hero.max_exp],136,355,600,26)
 	if st<4:
 		var extra:=Main.relic("pity34")*20+Main.relic("pill34")*30
-		if extra>0: line("丹药与重试 +%d%%"%extra,356,355,340,21,GOLD)
+		if extra>0: line("丹药与重试 +%d%%"%extra,386,355,340,21,GOLD)
 	for i in range(12):
 		var box:=ColorRect.new()
 		box.position=Vector2(137+i*51,425)
@@ -117,7 +124,12 @@ func render() -> void:
 	action("rent","租天灵根  ·  6 灵石 / 下波",1338,638,441)
 	action("study","闭关  ·  10 灵石换 20 修为",884,749,434)
 	line("每波一次，满层后停止积累。",1342,759,460,22,UI.SOFT)
-	line(message if message!="" else "十层可突破，十一、十二层各加 10% 成功率。十二层破境另获生命上限 +6、基础伤害 ×1.30。",95,944,1370,25,GOLD)
+	var benefit:="化神为当前最高境界，可继续修至十二层。"
+	if st<4:
+		benefit="突破"+Main.REALMS[st+1]+"    "+Main.breakthrough_text(st,lv==12)
+		if lv!=12: benefit+="    /    十二层另加 %d 生命，倍率 ×%.2f"%[Main.PERFECT_HP[st],Main.PERFECT_POWER[st]]
+	line(benefit,95,902,1364,23,MINT)
+	line(message if message!="" else "十层可突破，十一、十二层各增加 10 个百分点成功率。灵石购买的丹药持续到破境成功。",95,959,1360,23,GOLD)
 	var leave:=action("close","返回结算    →",1484,927,343)
 	if focus_key=="" or get_viewport().gui_get_focus_owner()==null or not sheet.is_ancestor_of(get_viewport().gui_get_focus_owner()): leave.grab_focus()
 	var seal:=Control.new()
@@ -137,6 +149,21 @@ func draw_seal(seal:Control) -> void:
 	for i in range(5):
 		seal.draw_line(points[i],points[(i+2)%5],Color(tone,0.6),2)
 		seal.draw_circle(points[i],15,Color("#0f2b39"))
-		seal.draw_string(ThemeDB.fallback_font,points[i]+Vector2(-14,8),Main.ELEMENTS[i],HORIZONTAL_ALIGNMENT_CENTER,28,22,Color(Main.ROOT_COLORS[i]))
+		seal.draw_string(preload("res://art/tianwai.res"),points[i]+Vector2(-14,8),Main.ELEMENTS[i],HORIZONTAL_ALIGNMENT_CENTER,28,22,Color(Main.ROOT_COLORS[i]))
 	seal.draw_circle(center,28,Color("#11293b"))
-	seal.draw_string(ThemeDB.fallback_font,center+Vector2(-26,13),"气基丹婴神"[Main.relic("cult")],HORIZONTAL_ALIGNMENT_CENTER,52,35,tone)
+	seal.draw_string(preload("res://art/tianwai.res"),center+Vector2(-26,13),"气基丹婴神"[Main.relic("cult")],HORIZONTAL_ALIGNMENT_CENTER,52,35,tone)
+
+func open_loom() -> void:
+	if has_node("RiverSchool"): return
+	var shop:=preload("res://ui/river_school.gd").new()
+	shop.hero=hero
+	shop.wave=wave
+	shop.actor=0 if Main.selected_character=="player1" else 1
+	sheet.hide()
+	add_child(shop)
+	shop.leaving.connect(close_loom)
+func close_loom() -> void:
+	get_parent().refresh_dao()
+	get_parent().load_player_attr()
+	render()
+	sheet.get_node("Tassels").grab_focus()

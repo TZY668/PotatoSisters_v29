@@ -6,6 +6,9 @@ extends CanvasLayer
 
 var player;
 var slots: Array[Button] = []
+const ItemArt=preload("res://ui/item_icon.gd")
+var last_pack:Array=[]
+var last_fold:=-1
 var effect := Label.new()
 var pet_hint: Label
 var boss_bar: ProgressBar
@@ -48,6 +51,8 @@ func _ready():
 	init_round()
 	pet_hint = Label.new()
 	pet_hint.position = Vector2(32, 248)
+	pet_hint.size=Vector2(546,46)
+	pet_hint.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	pet_hint.add_theme_font_size_override("font_size", 26)
 	pet_hint.add_theme_color_override("font_color", Color("#a9e0df"))
 	pet_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -69,7 +74,12 @@ func _ready():
 	for i in range(5):
 		var slot := Button.new()
 		slot.size = Vector2(194,70)
-		var icon_node := preload("res://ui/item_icon.gd").new()
+		var icon_node:=TextureRect.new()
+		icon_node.name="ItemIcon"
+		icon_node.size=Vector2(34,34)
+		icon_node.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		icon_node.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		slot.z_index=12
 		icon_node.position = Vector2(12,19)
 		icon_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(icon_node)
@@ -162,9 +172,10 @@ func _process(delta):
 	exp_value_bar.get_node("Label").text = ("%s  %d/%d"%[Main.realm_title(),player.now_exp,player.max_exp]) if Main.job==5 else "LV." + str(player.level)
 	
 	gold.text = str(player.gold)+(" 灵石" if Main.job==5 else "")
-	pet_hint.text = Main.mode_label()+"  ·  "+"%s  /  %s  /  %s  ·  ESC 商店" % [(Main.PATH_NAMES[Main.path_id]+" · "+Main.MAPS[Main.region(now_round_num)] if Main.path_for(now_round_num)>=0 else Main.MAPS[Main.region(now_round_num)]), Main.RANKS[Main.job][Main.run_rank], Main.get_pet_config(player.pet_id)["name"]+(" Lv.%d" % Main.pet_level(player.pet_id) if player.pet_id!="none" else "")]
-	pass
-
+	if Main.job==5:
+		pet_hint.text=Main.MAPS[Main.region(now_round_num)]+"  /  "+Main.TASSELS[Main.relic("knot")]+"  /  "+Main.get_pet_config(player.pet_id)["name"]+(" Lv.%d" % Main.pet_level(player.pet_id) if player.pet_id!="none" else "")
+	else:
+		pet_hint.text = Main.mode_label()+"  ·  "+"%s  /  %s  /  %s  ·  ESC 商店" % [(Main.PATH_NAMES[Main.path_id]+" · "+Main.MAPS[Main.region(now_round_num)] if Main.path_for(now_round_num)>=0 else Main.MAPS[Main.region(now_round_num)]), Main.RANKS[Main.job][Main.run_rank], Main.get_pet_config(player.pet_id)["name"]+(" Lv.%d" % Main.pet_level(player.pet_id) if player.pet_id!="none" else "")]
 
 func _on_timer_timeout():
 	if get_tree().paused:
@@ -202,21 +213,29 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			use_item(id)
 
 func refresh_items() -> void:
+	if slots.size()!=5 or (last_pack==Main.pack and last_fold==int(folds[2])): return
+	last_pack=Main.pack.duplicate()
+	last_fold=int(folds[2])
+	var compact:bool=folds[2] and not Main.mobile_lite
+	var stride:=104 if compact else 202
 	for i in range(5):
-		var slot := slots[i]
-		slot.visible = not folds[2] and i<Main.pack.size()
-		if not slot.visible:
-			continue
-		slot.position = Vector2(960-101*Main.pack.size()+202*i,975)
-		var id: int = Main.pack[i]
-		slot.disabled = id<0
-		var icon_node = slot.get_child(0)
-		if icon_node.item!=id:
-			icon_node.item = id
-			icon_node.queue_redraw()
-			slot.get_child(2).text="空" if id<0 else Main.GOODS[id][0]
-			slot.tooltip_text="" if id<0 else Main.GOODS[id][1]
-
+		var slot:=slots[i]
+		var id:=int(Main.pack[i]) if i<Main.pack.size() else -1
+		slot.visible=i<Main.pack.size() and (not folds[2] or (compact and id>=0))
+		slot.size=Vector2(stride-8,68 if compact else 78)
+		slot.position=Vector2(960-stride*Main.pack.size()*0.5+stride*i,956 if not Main.mobile_lite else 975)
+		slot.disabled=id<0
+		var icon_node:TextureRect=slot.get_child(0)
+		icon_node.position=Vector2(13,17 if compact else 22)
+		icon_node.texture=ItemArt.picture(id) if id>=0 else null
+		var key:Label=slot.get_child(1)
+		key.position=Vector2(54,0)
+		key.size.y=slot.size.y
+		var label:Label=slot.get_child(2)
+		label.size.y=slot.size.y
+		label.text="空" if id<0 else Main.GOODS[id][0]
+		label.visible=not compact
+		slot.tooltip_text="空格位" if id<0 else "%d  %s  ·  %s"%[i+1,Main.GOODS[id][0],Main.GOODS[id][1]]
 func use_item(i: int) -> void:
 	if get_tree().paused or player.is_dead or i<0 or i>=Main.pack.size():
 		return

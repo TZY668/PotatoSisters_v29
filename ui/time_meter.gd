@@ -38,7 +38,7 @@ func _process(dt:float) -> void:
 		wait34=0.04 if active or blend>0 else 0.09
 
 func text_at(at:Vector2,s:String,px:int,col:Color,width:int,align:int=HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	draw_string(ThemeDB.fallback_font,at,s,align,width,px,col)
+	draw_string(preload("res://art/tianwai.res"),at,s,align,width,px,col)
 
 func _draw() -> void:
 	if not is_instance_valid(hero): return
@@ -97,7 +97,9 @@ func _draw() -> void:
 		draw_texture_rect(Ink.texture("jade"),Rect2(-23,-9,46,18),false)
 		draw_set_transform(Vector2.ZERO)
 	else: draw_texture_rect_region(hero.POSES[Main.job],Rect2(40,403,42,42),Rect2(224,16,32,32))
-	text_at(Vector2(87,432),"右键 "+Main.ACTIVE_NAMES[Main.job]+(" Lv.%d"%Main.skill_level() if Main.active_ready() else ""),20,accent,208)
+	var skill_name:String=Main.ACTIVE_NAMES[Main.job]
+	if Main.job==5 and Main.relic("lanterns")==3 and Main.active_ready(): skill_name="断潮"
+	text_at(Vector2(87,432),("职业 " if Main.mobile_lite else "右键 ")+skill_name+(" Lv.%d"%Main.skill_level() if Main.active_ready() else ""),20,accent,208)
 	if Main.active_ready():
 		draw_rect(Rect2(44,442,390*clampf(1-hero.arc_cd/hero.arc_period(),0,1),3),accent)
 	text_at(Vector2(230,432),state,20,LIGHT,193,HORIZONTAL_ALIGNMENT_RIGHT)

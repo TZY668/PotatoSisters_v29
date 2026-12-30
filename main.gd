@@ -22,9 +22,9 @@ var copies:Array=[]
 var star_bonus:=0
 const XIAN=5
 func shake_level() -> int:
-	return clampi(int(ranks.get_value("settings","shake32",1 if mobile_lite else 2)),0,3)
+	return clampi(int(ranks.get_value("settings","shake32",2)),0,3)
 const ACTIVE_NAMES=["穿云箭","满月斩","霰星齐射","星陨结界","雷霆回路","一剑开天"]
-const ACTIVE_HELP=["直线贯穿并清弹","环形斩击并清弹","七束扇形火力并清弹","指向落星，范围伤害并清弹","环形清弹并重置闪避","剑光贯穿清弹，回复 25 剑意"]
+const ACTIVE_HELP=["直线贯穿并清弹","环形斩击并清弹","七束扇形火力并清弹","指向落星，范围伤害并清弹","环形清弹并重置闪避","召唤巨剑斩落清弹，回复 25 剑意"]
 func active_ready() -> bool:
 	return debug_skill or last_reward_round>=5
 
@@ -147,8 +147,8 @@ func _ready():
 		get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
 		get_window().content_scale_size=Vector2i(1280,720)
 		get_window().content_scale_factor=2.0/3.0
-	get_window().title="马铃薯姐妹 · 天外来客  V34"
-	print("Tianwai V34 | ",ProjectSettings.globalize_path("res://project.godot"))
+	get_window().title="马铃薯姐妹 · 天外来客  V37"
+	print("Tianwai V37 | ",ProjectSettings.globalize_path("res://project.godot"))
 	ranks.load(PROFILE)
 	if mobile_lite and ranks.get_value("settings","battery34",false): Engine.max_fps=30
 	if copies.is_empty():
@@ -363,7 +363,8 @@ func load_saved_game() -> bool:
 		pending_save["gold"]=int(pending_save.get("gold",0))+maxi(0,relic("stone"))
 		relics.erase("stone")
 		relics.dao34=1
-		relics.practice=clampi(relic("practice")+int(pending_save.get("now_exp",0)),0,9*step_cost())
+		relics.practice=clampi(relic("practice")+int(pending_save.get("now_exp",0)),0,9*int(OLD_STEP[relic("cult")]))
+	migrate_practice()
 	selected_difficulty = str(pending_save.get("difficulty", "normal"))
 	pending_resume_round = int(pending_save.get("next_round", 1))
 	pending_resume_direct = bool(pending_save.get("resume_direct", false))
@@ -657,6 +658,7 @@ func reset_run() -> void:
 	if job==XIAN:
 		relics.erase("stone")
 		relics.dao34=1
+		relics.dao36=1
 	tarot = equipped_tarot().duplicate()
 	loot_wave=0
 	loot_route=PackedVector2Array()
@@ -815,12 +817,12 @@ func end_test() -> void:
 	debug_zone=-1
 	reset_run()
 
-const CHAPTERS=["天外来客","一盏小灯","云上的桥","最后一辆车"]
+const CHAPTERS=["天外来客","护送车队","追击护航舰","最后一辆车"]
 const DISPATCHES=[
-	"飞船越过了两座王城。\n守住桥头，让第一批伤员过桥。",
-	"风吹灭了桥灯，车队还在前行。\n护住那盏用饭盒做成的小灯。",
-	"天空映出了第二座界桥。\n循着倒影，找出藏身云层的母舰。",
-	"最后一辆车还在桥上。\n拦住母舰，等西门的灯亮起来。"]
+	"舰队越过界河。\n守住桥头，让第一批伤员过桥。",
+	"先遣队已清空入口。\n沿新路线护送车队。",
+	"侦察队发现母舰。\n击破护航舰，打开通路。",
+	"最后一辆车还在桥上。\n拦住母舰，等车队通过。"]
 
 # 修为、灵石、本命根与临租凭证均随当局 relics 保存。
 const REALMS=["炼气","筑基","金丹","元婴","化神"]
@@ -843,32 +845,69 @@ func element_is(id:int) -> bool:
 
 const PILL=["筑基丹","凝金丹","结婴丹","化神丹"]
 const LAYERS=["","一","二","三","四","五","六","七","八","九","十","十一","十二"]
-const STEP=[10,13,16,19,22]
+const OLD_STEP=[10,13,16,19,22]
+# Each entry is the cost from the indicated layer to the next.
+const COSTS=[
+	[6,7,8,9,10,11,12,13,14,16,18],
+	[19,20,21,22,23,24,25,26,27,30,33],
+	[34,35,36,37,38,39,40,41,42,46,50],
+	[51,52,53,54,55,56,57,58,59,64,69],
+	[70,72,74,76,78,80,82,84,86,92,98]]
+const VITAL=[2,4,6,8]
+const PERFECT_HP=[6,8,10,12]
+const PERFECT_POWER=[1.30,1.35,1.40,1.45]
+const SPIRIT_GAIN=[40,50,60,70]
+func breakthrough_text(idx:int,full:bool) -> String:
+	var hp:int=VITAL[idx]+(PERFECT_HP[idx] if full else 0)
+	return "生命上限 +%d    基础伤害 +%d    下波剑意 +%d"%[hp,idx+1,SPIRIT_GAIN[idx]]+("    伤害倍率 ×%.2f"%PERFECT_POWER[idx] if full else "")
+func threshold(idx:int,lv:int) -> int:
+	var total:=0
+	for i in range(clampi(lv-1,0,11)): total+=COSTS[idx][i]
+	return total
+func layer_at(idx:int,xp:int,cap:int) -> int:
+	var lv:=1
+	while lv<cap and xp>=COSTS[idx][lv-1]:
+		xp-=COSTS[idx][lv-1]
+		lv+=1
+	return lv
+func migrate_practice() -> void:
+	if job!=XIAN or relic("dao36")>0: return
+	var st:=clampi(relic("cult"),0,4)
+	var xp:=maxi(0,relic("practice"))
+	var old:int=OLD_STEP[st]
+	var cap:=layer_limit()
+	var lv:=mini(cap,1+floori(float(xp)/old))
+	var part:=0
+	if lv<cap: part=floori(float(xp%old)*COSTS[st][lv-1]/old)
+	relics.practice=threshold(st,lv)+part
+	relics.dao36=1
 func money(s:String) -> String:
 	return s.replace("金币","灵石").replace("拾金","拾灵").replace("经验","修为").replace("%d 金 ","%d 灵石 ").replace("%d金","%d灵石") if job==XIAN else s
 func step_cost() -> int:
-	return STEP[clampi(relic("cult"),0,4)]
+	var lv:=layer()
+	return COSTS[relic("cult")][lv-2 if lv==layer_limit() else lv-1]
 func layer_limit() -> int:
 	return 12 if relic("opened34")!=0 else 10
 func layer() -> int:
-	return mini(layer_limit(),1+floori(float(relic("practice"))/step_cost()))
+	return layer_at(relic("cult"),relic("practice"),layer_limit())
 func realm_title() -> String:
 	return REALMS[relic("cult")]+LAYERS[layer()]+"层"
 func saved_title(data:Dictionary) -> String:
 	if int(data.get("job",0))!=XIAN: return "等级 %d"%data.level
 	var r:Dictionary=data.get("relics",{})
 	var idx:=clampi(int(r.get("cult",maxi(0,int(r.get("realm",1))-1))),0,4)
-	var n:=clampi(1+floori(float(r.get("practice",0))/STEP[idx]),1,12 if r.get("opened34",0) else 10)
+	var cap:=12 if r.get("opened34",0) else 10
+	var n:=layer_at(idx,int(r.get("practice",0)),cap) if r.has("dao36") else clampi(1+floori(float(r.get("practice",0))/OLD_STEP[idx]),1,cap)
 	return REALMS[idx]+LAYERS[n]+"层"
 func sync_dao(p:Player) -> void:
 	p.level=layer()
 	p.max_exp=step_cost()
-	p.now_exp=step_cost() if layer()==layer_limit() else relic("practice")%step_cost()
+	p.now_exp=step_cost() if layer()==layer_limit() else relic("practice")-threshold(relic("cult"),layer())
 func add_practice(p:Player,amount:int) -> int:
 	if job!=XIAN or amount<=0: return 0
 	var old:=relic("practice")
 	var before:=layer()
-	relics.practice=mini((layer_limit()-1)*step_cost(),old+amount)
+	relics.practice=mini(threshold(relic("cult"),layer_limit()),old+amount)
 	sync_dao(p)
 	if layer()>before:
 		for i in range(before+1,layer()+1):
@@ -895,10 +934,16 @@ func chance() -> int:
 func barrier() -> String:
 	var st:=relic("cult")
 	if st>=4: return "化神为最高境界，仍可修至十二层"
-	if layer()<10: return "十层可突破，尚差 %d 修为"%(step_cost()*9-relic("practice"))
+	if layer()<10: return "十层可突破，尚差 %d 修为"%(threshold(st,10)-relic("practice"))
 	if relic("root33")<=st: return "需自有"+ROOTS[st+1]+"或更高品级"
 	if relic("failed34")==last_reward_round and last_reward_round>0: return "本波已尝试，下波结算可重试"
 	return ""
+const TASSELS=["素绳","绯梅结","听潮铃","白鸥翎"]
+const KNOT_KEYS=["knot","chime","plume"]
+const KNOT_EFFECTS=["施展后留一盏剑灯","施展后回复 18 剑意","施展时清除身边飞弹，护体 1 秒"]
+const KNOT_FEE=18
+func knot_price(id:int) -> int:
+	return 0 if relic("knot_bits") & (1<<id) else KNOT_FEE
 func price34(op:String) -> int:
 	match op:
 		"plant": return ROOT_FEES[mini(4,relic("root33"))]
@@ -911,6 +956,11 @@ func price34(op:String) -> int:
 func dao_block(op:String,gold:int,wave:int,id:int=-1) -> String:
 	var grade:=relic("root33")
 	match op:
+		"knot":
+			if id<0 or id>2: return "无效剑穗"
+			if relic("knot")==id+1: return "已佩戴"
+			var cost:=knot_price(id)
+			return "差 %d 灵石"%(cost-gold) if cost>gold else ""
 		"plant":
 			if grade==5: return "已至仙品"
 			if relic("rent")==wave+1 and grade==2: return "正在租用"
@@ -937,10 +987,13 @@ func dao_apply(op:String,p:Player,wave:int,id:int=-1) -> bool:
 	if job!=XIAN or wave<1 or wave!=last_reward_round or dao_block(op,p.gold,wave,id)!="": return false
 	var old:=relics.duplicate(true)
 	var fields:Dictionary={}
-	for k in ["gold","now_hp","max_hp","basic_hurt_multiple","level","now_exp","max_exp","level_add_num"]:
+	for k in ["gold","now_hp","max_hp","basic_hurt","basic_hurt_multiple","level","now_exp","max_exp","level_add_num"]:
 		fields[k]=p.get(k)
-	p.gold-=price34(op)
+	p.gold-=knot_price(id) if op=="knot" else price34(op)
 	match op:
+		"knot":
+			relics.knot_bits=relic("knot_bits")|(1<<id)
+			relics.knot=id+1
 		"element": relics.element=id
 		"plant": relics.root33=relic("root33")+1
 		"rent": relics.rent=wave+1
@@ -957,12 +1010,15 @@ func dao_apply(op:String,p:Player,wave:int,id:int=-1) -> bool:
 				relics.pity34=relic("pity34")+1
 			else:
 				var flawless:=layer()==12
+				var st:=relic("cult")
+				var gain:int=VITAL[st]+(PERFECT_HP[st] if flawless else 0)
 				relics.cult+=1
+				p.max_hp+=gain
+				p.now_hp=mini(p.max_hp,p.now_hp+gain)
+				p.basic_hurt+=st+1
 				if flawless:
 					relics.perfect34=relic("perfect34")+1
-					p.max_hp+=6
-					p.now_hp=mini(p.max_hp,p.now_hp+6)
-					p.basic_hurt_multiple=float(p.basic_hurt_multiple)*1.30
+					p.basic_hurt_multiple=float(p.basic_hurt_multiple)*PERFECT_POWER[st]
 				for k in ["opened34","practice","pill34","pity34","failed34"]: relics[k]=0
 				sync_dao(p)
 	if save_game(p,wave+1,false): return true

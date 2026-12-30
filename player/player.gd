@@ -273,6 +273,7 @@ func take_enemy_hit(damage: int = 1) -> void:
 	if dash_left>0 and not is_dead:
 		if not perfect:
 			perfect=true
+			if Main.job==5: get_parent().arts.tide.light(true)
 			get_parent().arts.crest(global_position)
 			get_parent().arts.kick(4.0)
 			get_parent().expedition.charge(22)
@@ -280,7 +281,7 @@ func take_enemy_hit(damage: int = 1) -> void:
 			arc_cd=maxf(0,arc_cd-1)
 			Main.record_stat("perfect",1)
 			var tag:=Label.new()
-			tag.text="✦ 完美闪避 ✦"
+			tag.text="◆ 完美闪避 ◆"
 			tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			tag.position=Vector2(-122,-182)
 			tag.add_theme_font_size_override("font_size",36)
@@ -413,26 +414,38 @@ func cast_arc(direction: Vector2) -> void:
 	motion=0.51
 	pose(0)
 	arc_cd=arc_period()
-	get_parent().arts.release_skill()
+	var empowered:bool=Main.job==5 and get_parent().arts.tide.spend()
+	get_parent().arts.release_skill(empowered)
 	var arc:=preload("res://player/arc.gd").new()
+	if empowered: arc.awaken()
 	arc.radius=minf(radius,direction.length()) if Main.job==3 else radius
 	arc.rotation=axis.angle()
 	get_parent().add_child(arc)
 	arc.global_position=global_position
-	SoundManager.play_sfx("hit",-6,0.76)
 	if Main.relic("ward")>0:
 		grace_time=maxf(grace_time,0.45+0.15*Main.relic("ward"))
+	if Main.job==5:
+		arc.landed.connect(resolve_arc.bind(arc,axis),CONNECT_ONE_SHOT)
+		return
+	resolve_arc(arc,axis)
+
+func resolve_arc(arc:Node2D,axis:Vector2) -> void:
+	if is_dead or not is_instance_valid(arc): return
+	SoundManager.play_sfx("hit",-6,0.76)
+	if Main.job==5:
+		get_parent().arts.sword_impact(arc.global_position,axis)
 	for kind in ["hostile_shots","enemy"]:
 		for unit in get_tree().get_nodes_in_group(kind):
 			if unit.is_queued_for_deletion():
 				continue
-			var v:Vector2=unit.global_position-global_position
+			var v:Vector2=unit.global_position-arc.global_position
 			if not arc.covers(v.rotated(-axis.angle())):
 				continue
 			if kind=="hostile_shots":
 				unit.queue_free()
 			else:
-				unit.enemy_hurt((float([11,7,8,10,7,13][Main.job])+Main.relic("edge"))*pow(1.35,weapon_level-1)*(1+0.2*(Main.skill_level()-1)))
+				if arc.empowered: get_parent().arts.tide.sever_chain(unit)
+				unit.enemy_hurt((1.65 if arc.empowered else 1.0)*(float([11,7,8,10,7,13][Main.job])+Main.relic("edge"))*pow(1.35,weapon_level-1)*(1+0.2*(Main.skill_level()-1)))
 				if get_tree().paused:
 					return
 

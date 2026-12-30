@@ -206,8 +206,9 @@ func face() -> Rect2:
 func meter() -> void:
 	if not on: return
 	if opportunity():
-		hud.draw_rect(Rect2(693,-375,466,53),Color("#31203bef"))
-		hud.draw_string(ThemeDB.fallback_font,Vector2(693,-338),"R  星灵击破    ·    打断蓄力",HORIZONTAL_ALIGNMENT_CENTER,466,28,Color("#ffdb7b"))
+		var by:=-307 if Main.job==5 else -375
+		hud.draw_rect(Rect2(693,by,466,49),Color("#31203bef"))
+		hud.draw_string(preload("res://art/tianwai.res"),Vector2(693,by+35),"点星灵    ·    打断蓄力" if Main.mobile_lite else "R  星灵击破    ·    打断蓄力",HORIZONTAL_ALIGNMENT_CENTER,466,28,Color("#ffdb7b"))
 	if arena.game_ui.folds[1]: return
 	hud.draw_rect(Rect2(0,0,404,123),Color("#171630eb"))
 	hud.draw_rect(Rect2(0,0,5,123),tint)
@@ -218,7 +219,7 @@ func meter() -> void:
 			hud.draw_rect(Rect2(p-Vector2(2,5),Vector2(4,10)),Color("#fff2ac"))
 			hud.draw_rect(Rect2(p-Vector2(5,2),Vector2(10,4)),Color.WHITE)
 	hud.draw_texture_rect_region(ART,Rect2(9,3,76,76),face())
-	var font:=ThemeDB.fallback_font
+	var font:=preload("res://art/tianwai.res")
 	hud.draw_string(font,Vector2(92,29),"%s  Lv.%d"%[Main.SPIRITS[id],lv],HORIZONTAL_ALIGNMENT_LEFT,200,23,tint)
 	hud.draw_string(font,Vector2(270,29),"%.1f 秒"%effect if effect>0 else "就绪" if power>=100 else "%d%%"%int(power),HORIZONTAL_ALIGNMENT_RIGHT,120,21,Color.WHITE)
 	hud.draw_rect(Rect2(92,40,296,9),Color("#514969"))

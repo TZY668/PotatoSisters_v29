@@ -43,7 +43,7 @@ func _ready() -> void:
 	arrow.size=Vector2(72,60)
 	arrow.add_theme_font_size_override("font_size",43)
 	arrow.pivot_offset=Vector2(36,30)
-	arrow.text="➤"
+	arrow.text="→"
 	arrow.modulate=Color("#ffeb93")
 	arrow.hide()
 	follower.scale=Vector2.ONE*2.35
@@ -218,4 +218,4 @@ func _draw() -> void:
 	var frame:=4 if won else (2 if fmod(tick,3)>2.7 else 0)
 	draw_texture_rect_region(G.PETS,Rect2(pos-Vector2(80,80),Vector2(160,160)),Rect2(frame*40,animal*40,40,40))
 	if won:
-		draw_string(ThemeDB.fallback_font,pos+Vector2(-62,-91),"谢谢你！",HORIZONTAL_ALIGNMENT_CENTER,140,32,Color("#fff7c6"))
+		draw_string(preload("res://art/tianwai.res"),pos+Vector2(-62,-91),"谢谢你！",HORIZONTAL_ALIGNMENT_CENTER,140,32,Color("#fff7c6"))
