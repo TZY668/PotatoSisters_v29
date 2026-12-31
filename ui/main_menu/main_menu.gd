@@ -34,6 +34,11 @@ const CampUI=preload("res://ui/sky.gd")
 var prep_labels:Dictionary={}
 var setup_art:TextureRect
 var setup_gear:Node2D
+var job_badges:Dictionary={}
+var story_box:Panel
+var story_icon:TextureRect
+var story_top:Label
+var story_bottom:Label
 const XIAN_ART=preload("res://art/xian.png")
 const CAMP=preload("res://art/camp.png")
 const LEVELS=["简单","普通","困难"]
@@ -53,12 +58,12 @@ func _text(t: String, x: int, y: int, font: int, tint: Color = CREAM) -> Label:
 	board.add_child(l)
 	return l
 
-func _button(t: String, y: int, action: Callable, picked: bool = false, x: int = 150, w: int = 540) -> Button:
+func _button(t: String, y: int, action: Callable, picked: bool = false, x: int = 150, w: int = 540, style_now:bool=true) -> Button:
 	var b := Button.new()
 	b.position = Vector2(x,y)
 	b.size = Vector2(w,82)
 	b.text = t
-	CampUI.style(b,picked,31)
+	if style_now: CampUI.style(b,picked,31)
 	b.pressed.connect(action)
 	board.add_child(b)
 	buttons.append(b)
@@ -76,6 +81,7 @@ func _portrait(id: int, x: int, y: int, side: int) -> void:
 	board.add_child(art)
 	var gear := preload("res://player/idle.gd").new()
 	gear.role = look
+	gear.animal=id
 	gear.position = art.size*0.5
 	gear.scale = Vector2.ONE*(side/28.0)
 	art.add_child(gear)
@@ -83,13 +89,6 @@ func _portrait(id: int, x: int, y: int, side: int) -> void:
 		setup_art=art
 		setup_gear=gear
 		return
-	var open_face := art.texture
-	var blink := preload("res://player/critters.gd").sprite("cat" if id==0 else "dog",4,false,look)
-	var eyes := art.create_tween().set_loops()
-	eyes.tween_interval(2.6+id*0.4)
-	eyes.tween_property(art,"texture",blink,0.0)
-	eyes.tween_interval(0.15)
-	eyes.tween_property(art,"texture",open_face,0.0)
 	art.pivot_offset = Vector2(side*0.5,side*0.88)
 	var tw := art.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(art,"position:y",y-4,1.0+id*0.2)
@@ -102,6 +101,7 @@ func _screen(id: int) -> void:
 	prep_labels.clear()
 	setup_art=null
 	setup_gear=null
+	story_box=null
 	page = id
 	for n in board.get_children():
 		board.remove_child(n)
@@ -246,7 +246,7 @@ func home() -> void:
 	board.add_child(preload("res://ui/main_menu/camp.gd").new())
 	CampUI.panel(board,Rect2(96,82,703,924),Color("#15162eea"),Color("#837099"))
 	CampUI.words(board,"◆    西 大 陆    /    天 外 来 客    ◆",Rect2(100,125,695,51),27,CampUI.SEA,true)
-	var logo:=CampUI.words(board,"马铃薯姐妹",Rect2(100,170,695,144),103,GOLD,true)
+	var logo:=CampUI.words(board,"喵汪守界录",Rect2(100,170,695,144),103,GOLD,true)
 	logo.add_theme_constant_override("outline_size",10)
 	logo.add_theme_color_override("font_outline_color",Color("#793d53"))
 	logo.add_theme_constant_override("shadow_offset_y",8)
@@ -298,29 +298,27 @@ func setting(key:String,value:int,focus_index:int) -> void:
 	if key=="job" or key=="hero":
 		setup_art.texture=preload("res://player/critters.gd").sprite("cat" if hero==0 else "dog",0,false,job)
 		setup_gear.set("role",job)
+		setup_gear.set("animal",hero)
 		setup_gear.queue_redraw()
 	if key=="job":
-		var old:=board.get_node("JobStory")
-		board.remove_child(old)
-		old.queue_free()
 		job_story()
 		if previous==5 or job==5: queue_redraw()
 	refresh_choices(key)
 
 func choices(key:String,values:Array,sel:int,x:int,y:int,width:int) -> void:
 	for i in range(values.size()):
-		var b:=_button(values[i],y,setting.bind(key,i,buttons.size()),sel==i,x+i*(width+14),width)
+		var b:=_button(values[i],y,setting.bind(key,i,buttons.size()),sel==i,x+i*(width+14),width,false)
 		b.size.y=70
 		CampUI.style(b,sel==i,27,CampUI.SEA)
 func section(t:String,x:int,y:int) -> void:
 	CampUI.words(board,t,Rect2(x,y,610,42),25,GOLD)
 const JOB_STORIES = [
-	["界桥的巡林人，能从风声里听出敌人的脚步。","拉开距离，用星弓逐个击破，留好闪避穿过包围。"],
-	["两国交战时守过桥，飞碟来时也没退一步。","沿敌群边缘挥剑，让扇形剑气一次扫中更多敌人。"],
-	["从坠毁的飞碟里，拆出了第一把星火手枪。","绕着敌人不停走位，用密集的连射压住追兵。"],
-	["曾在塔顶为群星取名，如今借星光守护界桥。","蓄满两星，第三击扩大星爆，主目标受 175% 伤害。"],
-	["她从界桥的断线上，接回了两国最后一盏灯。","雷针连锁三敌，右键震退弹幕后能再闪避一次。"],
-	["第三剑点灯，完美闪避点满。三灯强化下一招。","满剑意开阵。修行院可选灵根、换剑穗、破境。"]
+	["夜巡的箭囊里常备一盏小灯，隔河也能递个信。","星弓优先分散瞄准。拉开距离，给自己留条退路。"],
+	["守桥时常拿剑鞘挑灯，另一只手好扶人下车。","沿敌群边缘挥剑，一次就能扫到一片。"],
+	["守夜前总留几发曳光弹。河上起雾，船就靠它认路。","冲锋枪压住近身敌人，狙击枪能打穿前排。"],
+	["渡口停电那晚，船夫跟着水面上的星火靠了岸。","前两击点亮星杖。第三击范围更大，主目标受 175% 伤害。"],
+	["旧码头荒了三年，那排灯每个月还要试亮一次。","雷针最多连锁三敌。施放雷霆回路可重置闪避。"],
+	["顺风号晚了七天。你每天收工都要去渡口看一眼。","第三剑点灯，完美闪避点满。剑意满了就能开阵。"]
 ]
 const BADGES = [
 	["...###.....",".....##..##","......####.","......###..",".....##.#..","....##..#..","...##...#..","..##...##..",".##....#...","##....##...",".....##...."],
@@ -332,17 +330,26 @@ const BADGES = [
 ]
 func job_story() -> void:
 	var tint:Color=[Color("#85edbf"),Color("#ffab90"),Color("#ffd277"),Color("#c9afff"),Color("#72ebff"),Color("#79ffe2")][job]
-	var box:=CampUI.panel(board,Rect2(989,391,810,102),Color("#262546"),tint)
-	box.name="JobStory"
-	box.get_theme_stylebox("panel").set_corner_radius_all(0)
-	var img:=Image.create(11,11,false,Image.FORMAT_RGBA8)
-	for y in range(11):
-		for x in range(11):
-			if BADGES[job][y][x]=="#":
-				img.set_pixel(x,y,tint.lightened(0.38) if y<4 else tint)
-	CampUI.icon(box,ImageTexture.create_from_image(img),Rect2(20,18,66,66))
-	CampUI.words(box,JOB_STORIES[job][0],Rect2(105,8,694,42),24,tint)
-	CampUI.words(box,JOB_STORIES[job][1],Rect2(105,49,694,43),24,CREAM)
+	if not job_badges.has(job):
+		var img:=Image.create(11,11,false,Image.FORMAT_RGBA8)
+		for y in range(11):
+			for x in range(11):
+				if BADGES[job][y][x]=="#":
+					img.set_pixel(x,y,tint.lightened(0.38) if y<4 else tint)
+		job_badges[job]=ImageTexture.create_from_image(img)
+	if not is_instance_valid(story_box):
+		story_box=CampUI.panel(board,Rect2(989,391,810,102),Color("#262546"),tint)
+		story_box.name="JobStory"
+		story_box.get_theme_stylebox("panel").set_corner_radius_all(0)
+		story_icon=CampUI.icon(story_box,job_badges[job],Rect2(20,18,66,66))
+		story_top=CampUI.words(story_box,"",Rect2(105,8,694,42),24,tint)
+		story_bottom=CampUI.words(story_box,"",Rect2(105,49,694,43),24,CREAM)
+	var edge:=story_box.get_theme_stylebox("panel") as StyleBoxFlat
+	edge.border_color=tint
+	story_icon.texture=job_badges[job]
+	story_top.text=JOB_STORIES[job][0]
+	story_top.modulate=tint
+	story_bottom.text=JOB_STORIES[job][1]
 
 func refresh_choices(key:String) -> void:
 	if key in ['job']:
@@ -369,11 +376,19 @@ func refresh_choices(key:String) -> void:
 
 func prepare() -> void:
 	prep_labels[0]=CampUI.words(board,"仙   /   断剑归舟" if job==5 else "出发准备",Rect2(85,30,500,106),64,CREAM)
-	CampUI.words(board,"可随时改选    /    方向键移动    Enter 确认    Esc 返回",Rect2(885,59,970,52),25,CampUI.SOFT,true)
+	CampUI.words(board,"演武场可以随时换装试招" if Main.mobile_lite else "方向键移动    Enter 确认    Esc 返回",Rect2(911,59,598,52),25,CampUI.SOFT,true)
+	var preview:=Button.new()
+	preview.position=Vector2(1523,42)
+	preview.size=Vector2(310,84)
+	preview.name="Practice"
+	preview.text="演武场    →"
+	CampUI.style(preview,false,30,CampUI.SEA)
+	preview.pressed.connect(practice)
+	board.add_child(preview)
 	CampUI.panel(board,Rect2(82,154,849,786))
 	CampUI.panel(board,Rect2(955,154,878,786))
 	section("冒险模式",124,184)
-	choices("endless",["剧情  ·  天外来客","无限  ·  无尽远征"],int(endless),124,235,375)
+	choices("endless",["剧情  ·  二十波","无限  ·  无尽远征"],int(endless),124,235,375)
 	prep_labels[1]=CampUI.words(board,"直接进入战斗，每五波选择路线。" if endless else "仙传《断剑归舟》   ·   三次择宝 / 双结局   ·   20 波" if job==5 else "序幕《第三声钟》  →  第一章《天外来客》  ·  20 波",Rect2(124,308,770,53),24,CampUI.SOFT)
 	section("外观    /    不影响战斗属性",124,374)
 	choices("hero",HEROES,hero,124,418,375)
@@ -463,39 +478,48 @@ func saves() -> void:
 			btn.grab_focus()
 			break
 var replay:CanvasLayer
+const Tale=preload("res://ui/moon_story.gd")
 func dispatch() -> void:
 	var data:=save_info(false)
-	var won:=int(Main.ranks.get_value("xian","ending",0))>0 if job==5 else Main.stat("victories")>0
+	var saved_job:=clampi(int(data.get("job",job)),0,Main.JOBS.size()-1)
+	var saved_side:=hero if data.is_empty() else 0 if data.get("character","player1")=="player1" else 1
+	var is_ferry:=saved_job==5
+	var last_ending:=int(Main.ranks.get_value("xian","ending",0))
+	var won:=last_ending>0 if is_ferry else Main.stat("victories")>Main.stat("xian_end_1")+Main.stat("xian_end_2")
 	var wave:=0
 	if not data.is_empty():
 		wave=maxi(1,int(data.next_round)-(0 if data.get("resume_direct",false) else 1))
 	var chapter:=clampi(int((wave-1)/5),0,3)
 	var title:="第三声钟"
-	var excerpt:="两国的炮口隔桥相对。\n可第三声开战钟，竟从天上传来。"
-	if wave>0:
+	var excerpt:="两岸为过桥费吵了九天。\n今晚换岗，钟却响了三声。"
+	if is_ferry:
+		title="仙传 · 断剑归舟"
+		excerpt="顺风号失踪的第七夜，\n铁舰底下传来三声响。"
+		if wave>0:
+			title="仙传 · "+Tale.CHAPTERS[chapter]
+			excerpt=Tale.report(chapter,int(data.get("relics",{}).get("dao3",0)))
+		elif won:
+			title="断剑归舟 · "+Tale.ENDINGS[clampi(last_ending,1,2)]
+			excerpt="二十七条粮船都出了闸。\n船舷上响了两下。"
+	elif wave>0:
 		title=Main.CHAPTERS[chapter]
 		excerpt=Main.DISPATCHES[chapter]
 	elif won:
 		title="界桥重开"
-		excerpt="母舰沉入河湾。\n天亮后，两岸撤去了路障。"
-	if not data.is_empty() and int(data.get("job",0))==5:
-		title="仙传 · "+preload("res://ui/moon_story.gd").CHAPTERS[chapter]
-		excerpt=preload("res://ui/moon_story.gd").EXCERPTS[chapter]
-	elif job==5 and data.is_empty():
-		title="仙传 · 断剑归舟"
-		excerpt="渡船失踪的第七夜，\n守桥人听见了船上的信号。"
+		excerpt="伤员都到了东岸。\n天亮，卖菜的又来过桥了。"
+	var log_title:="断剑归舟" if is_ferry else "天外来客"
 	var panel:=CampUI.panel(board,Rect2(905,87,899,338),Color("#15162ee8"),Color("#837099"))
 	panel.name="Dispatch"
 	CampUI.icon(panel,preload("res://ui/ink.gd").texture("map"),Rect2(42,29,66,66))
-	CampUI.words(panel,"界桥战报    /    "+("天外来客  ·  第 %d 波"%wave if wave>0 else "尾声" if won else "序幕"),Rect2(122,31,702,56),25,CampUI.SEA)
+	CampUI.words(panel,"界桥战报    /    "+(log_title+"  ·  第 %d 波"%wave if wave>0 else "尾声" if won else "序幕"),Rect2(122,31,702,56),25,CampUI.SEA)
 	CampUI.words(panel,title,Rect2(45,99,790,65),44,GOLD)
 	CampUI.words(panel,excerpt,Rect2(46,180,528,106),26,CREAM)
 	var action:=_button("继续剧情" if wave>0 else "剧情出发",190,_story_action.bind(wave>0),true,1516,242)
 	CampUI.style(action,true,26,CampUI.SEA)
-	var intro:=_button("回看序幕" if not won else "序幕",288,review.bind(false),false,1516,116 if won else 242)
+	var intro:=_button("回看序幕" if not won else "序幕",288,review.bind(false,-1,0,saved_job,saved_side),false,1516,116 if won else 242)
 	CampUI.style(intro,false,24)
 	if won:
-		var ending:=_button("尾声",288,review.bind(true),false,1642,116)
+		var ending:=_button("尾声",288,review.bind(true,-1,0,saved_job,saved_side),false,1642,116)
 		CampUI.style(ending,false,24)
 
 func _story_action(resume:bool) -> void:
@@ -504,7 +528,7 @@ func _story_action(resume:bool) -> void:
 		endless=false
 		_screen(7)
 
-func review(ending:bool,fate:int=-1,part:int=0) -> void:
+func review(ending:bool,fate:int=-1,part:int=0,cast:int=-1,side:int=-1) -> void:
 	if busy or is_instance_valid(replay): return
 	busy=true
 	board.hide()
@@ -513,8 +537,8 @@ func review(ending:bool,fate:int=-1,part:int=0) -> void:
 	replay.ending=ending
 	replay.act=part
 	replay.reviewing=true
-	replay.preview_side=hero
-	replay.preview_job=5 if fate>=0 else job
+	replay.preview_side=hero if side<0 else side
+	replay.preview_job=5 if fate>=0 else job if cast<0 else cast
 	replay.destiny=fate
 	replay.finished.connect(end_review)
 	add_child(replay)
@@ -527,12 +551,16 @@ func end_review() -> void:
 	board.show()
 	buttons[0].grab_focus()
 
+var journey:Thread
+func _exit_tree() -> void:
+	if journey and journey.is_started(): journey.wait_to_finish()
+
 func depart(resuming:bool) -> void:
 	for b in buttons: b.disabled=true
 	var stage:=maxi(1,Main.pending_resume_round-(0 if Main.pending_resume_direct else 1)) if resuming else 1
 	var headline:String="无尽远征" if Main.endless else "第一章 · 天外来客" if resuming else "序幕    ·    第三声钟"
 	if Main.job==5: headline="无尽问道" if Main.endless else "仙传    ·    断剑归舟"
-	var subtitle:="返回第 %d 波"%stage if resuming else "西大陆    /    界桥前线" if Main.endless else "西大陆    /    开战前夜"
+	var subtitle:="返回第 %d 波"%stage if resuming else "西大陆    /    界桥前线" if Main.endless else "界河    /    子时" if Main.job==5 else "界桥    /    换岗时分"
 	var shade:=ColorRect.new()
 	shade.color=Color("#12152c")
 	shade.size=Vector2(1920,1080)
@@ -540,11 +568,21 @@ func depart(resuming:bool) -> void:
 	add_child(shade)
 	CampUI.words(shade,subtitle,Rect2(0,426,1920,70),31,CampUI.SEA,true)
 	CampUI.words(shade,headline,Rect2(0,498,1920,106),59,GOLD,true)
+	# Overlap the cold load with the existing departure transition on phones.
+	var path:="res://bg_map/bg_map.tscn"
+	# Keep the resource-only load on a single worker and join it before editing the tree.
+	journey=Thread.new()
+	var async_load:=Main.mobile_lite and journey.start(func(): return load("res://bg_map/bg_map.tscn"))==OK
 	var fade:=create_tween()
 	fade.tween_property(shade,"modulate:a",1.0,0.3)
 	fade.tween_interval(0.44)
 	await fade.finished
-	var err:=get_tree().change_scene_to_file("res://bg_map/bg_map.tscn")
+	var packed:PackedScene
+	if async_load:
+		while journey.is_alive():
+			await get_tree().process_frame
+		packed=journey.wait_to_finish() as PackedScene
+	var err:=get_tree().change_scene_to_packed(packed) if packed else get_tree().change_scene_to_file(path)
 	if err!=OK:
 		shade.queue_free()
 		busy=false
@@ -578,8 +616,10 @@ func bulletin() -> void:
 	for j in range(2,item.size()):
 		CampUI.words(paper,"%02d"%(j-1),Rect2(68,248+75*(j-2),61,59),24,CampUI.SEA)
 		CampUI.words(paper,item[j],Rect2(134,248+75*(j-2),960,59),27,CREAM)
-	CampUI.words(paper,"V%d    /    天外来客                      点击左侧版本查看往期公告"%item[0],Rect2(68,667,1010,60),24,CampUI.SOFT)
+	CampUI.words(paper,"V%d    /    喵汪守界录                      点击左侧版本查看往期公告"%item[0],Rect2(68,667,1010,60),24,CampUI.SOFT)
 
+var rehearsal:=0
+const REHEARSALS=["十二层无瑕","十层破境","十一层破境","破境未成"]
 func moon_hall() -> void:
 	var art:=CampUI.icon(board,XIAN_ART,Rect2(0,0,1920,1080))
 	art.stretch_mode=TextureRect.STRETCH_SCALE
@@ -589,18 +629,28 @@ func moon_hall() -> void:
 	var heading:=CampUI.words(slate,"断剑归舟",Rect2(48,112,660,164),113,CampUI.HONEY)
 	heading.add_theme_constant_override("outline_size",7)
 	heading.add_theme_color_override("font_outline_color",Color("#5b3827"))
-	CampUI.words(slate,"渡船失踪的第七夜，铁舰搁浅。\n开炮前，守桥人听见船舱里响了三声。",Rect2(58,291,651,111),29,CREAM)
+	CampUI.words(slate,"顺风号失踪的第七夜，一艘铁舰掠过界桥。\n你听见有人在舰底敲了三下。",Rect2(58,291,651,111),29,CREAM)
 	CampUI.words(slate,"御剑    /    第三剑点灯，完美闪避点满三盏\n剑灯    /    满灯强化闪避、巨剑或剑阵\n修行    /    十层可破境，十二层可铸无瑕道基",Rect2(58,425,662,170),26,CampUI.SEA)
 	var start:=_button("执剑入世     →",702,start_xian,true,140,630)
 	CampUI.style(start,true,33,CampUI.HONEY)
 	for i in range(3):
 		var open:bool=i==0 or Main.stat("xian_end_"+str(i))>0
-		var btn:=_button(["序幕","登舰","接渡"][i]+("  ·  回看" if open else "  ·  未解锁"),815,review.bind(i!=0,i),false,140+i*214,202)
+		var btn:=_button(Tale.ENDINGS[i]+("  ·  回看" if open else "  ·  未解锁"),815,review.bind(i!=0,i),false,140+i*214,202)
 		btn.disabled=not open
 		CampUI.style(btn,false,23,CampUI.SEA)
 	CampUI.words(slate,"橘猫与田园犬均可修行    /    剧情 20 波",Rect2(58,837,640,54),22,CampUI.SOFT)
 	var gallery:=CampUI.panel(board,Rect2(904,787,913,115),Color("#07192aef"),Color("#94794e"))
-	CampUI.words(gallery,"破境预览",Rect2(30,24,170,67),30,CampUI.HONEY)
+	var variant:=Button.new()
+	variant.name="RitualType"
+	variant.position=Vector2(12,12)
+	variant.size=Vector2(162,91)
+	variant.text="切换试演\n"+REHEARSALS[rehearsal]
+	CampUI.style(variant,false,21,CampUI.HONEY)
+	gallery.add_child(variant)
+	variant.pressed.connect(func():
+		if busy or board.has_node("RitualDemo"): return
+		rehearsal=(rehearsal+1)%4
+		variant.text="切换试演\n"+REHEARSALS[rehearsal])
 	for i in range(4):
 		var demo:=_button(Main.REALMS[i+1],804,watch_storm.bind(i),false,1092+i*178,160)
 		CampUI.style(demo,false,29,CampUI.SEA)
@@ -631,4 +681,17 @@ func watch_storm(index:int) -> void:
 	var demo:=preload("res://ui/ascension.gd").new()
 	demo.name="RitualDemo"
 	board.add_child(demo)
-	demo.start(true,true,"十二层破境演示    /    "+Main.REALMS[index]+"    →    "+Main.REALMS[index+1]+"    /    仅预览",index)
+	demo.start(rehearsal!=3,rehearsal==0,REHEARSALS[rehearsal],index,11 if rehearsal==2 else 10)
+
+func practice() -> void:
+	if busy or page!=7: return
+	var demo:=preload("res://ui/dojo.gd").new()
+	demo.hero=hero
+	demo.job=job
+	busy=true
+	board.hide()
+	add_child(demo)
+	demo.leaving.connect(func():
+		board.show()
+		busy=false
+		board.get_node("Practice").grab_focus())

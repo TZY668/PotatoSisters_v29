@@ -6,11 +6,10 @@ var folded:=false
 var fold_button:=Button.new()
 var arena
 var zone:=-1
-var terrain:=PackedVector2Array()
 var cooldown:=0.0
 func _ready() -> void:
 	name="Radar"
-	face=preload("res://player/critters.gd").sprite("cat" if Main.selected_character=="player1" else "dog",0,true)
+	face=preload("res://player/critters.gd").sprite("cat" if Main.selected_character=="player1" else "dog",0,false,Main.job)
 	arena=get_parent().get_parent()
 	mouse_filter=MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -53,12 +52,9 @@ func _process(delta:float) -> void:
 	cooldown-=delta/Engine.time_scale
 	if cooldown>0 and zone==arena.zone:
 		return
-	cooldown=0.14 if Main.mobile_lite else 0.065
+	cooldown=(0.20 if Main.phone.detail==0 else 0.14) if Main.mobile_lite else 0.065
 	if zone!=arena.zone:
 		zone=arena.zone
-		terrain.clear()
-		for cell in arena.tilemap.get_used_cells(0):
-			terrain.append(Vector2(cell)*11+Vector2(8,8))
 	queue_redraw()
 func dot(p:Vector2,r:float,c:Color) -> void:
 	draw_rect(Rect2(p-Vector2.ONE*(r+1),Vector2.ONE*(2*r+2)),Color("#0a0d1d"))

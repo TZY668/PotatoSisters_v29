@@ -170,6 +170,7 @@ func fire() -> void:
 			unit.enemy_hurt(2.7*strength())
 		wait=0.42
 var redraw34:=0.0
+var had_effect:=false
 func _process(dt:float) -> void:
 	if not on or arena.is_game_over: return
 	clock+=dt
@@ -199,8 +200,10 @@ func _process(dt:float) -> void:
 	redraw34-=dt/Engine.time_scale
 	if not Main.mobile_lite or redraw34<=0:
 		hud.queue_redraw()
-		redraw34=0.075
-	queue_redraw()
+		redraw34=0.09 if Main.mobile_lite else 0.075
+	var showing:bool=effect>0 or flash>0 or impact>0 or ready_glow>0 or (bool(Main.trials()&2) and storm<1.2)
+	if showing or had_effect: queue_redraw()
+	had_effect=showing
 func face() -> Rect2:
 	return Rect2(floori(clock*8)%8*48,id*48,48,48)
 func meter() -> void:

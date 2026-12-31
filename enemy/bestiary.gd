@@ -163,13 +163,19 @@ static func stamp(im: Image,rows: Array,x: int,y: int,side: int,pal: Dictionary,
 			var px: int = x+i if side==0 else 39-x-i
 			im.set_pixel(px,y+j,pal.w if c=="g" and (j+f)%6==0 else pal[c])
 
+# Baked from texture() at build time, one shared atlas for all six-frame loops.
+const SHEET:=preload("res://art/mobs38.png")
+const ROWS:={"melee":0,"runner":1,"guard":2,"medic":3,"ranged":4,"mage":5,"boss":6}
 static func frames(kind: String, rage: bool=false) -> SpriteFrames:
 	var key: String = kind+str(rage)
 	if cache.has(key):
 		return cache[key]
 	var out := SpriteFrames.new()
 	for f in range(6):
-		out.add_frame("default",texture(kind,f,rage))
+		var frame:=AtlasTexture.new()
+		frame.atlas=SHEET
+		frame.region=Rect2(40*f,40*(int(ROWS.get(kind,0))+int(rage and kind=="boss")),40,40)
+		out.add_frame("default",frame)
 	out.set_animation_speed("default",14 if kind=="runner" or rage else 7)
 	cache[key]=out
 	return out

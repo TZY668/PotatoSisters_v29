@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxr82udkh8b5v"
-path="res://.godot/imported/panel2.png-5a7c528a67632a5e2bfe4650eef411fe.ctex"
+uid="uid://2p544rcp3ni1"
+path="res://.godot/imported/sparks38.png-c2d037f5ac237be2653b93eb4d01bc48.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/panels/panel2.png"
-dest_files=["res://.godot/imported/panel2.png-5a7c528a67632a5e2bfe4650eef411fe.ctex"]
+source_file="res://art/sparks38.png"
+dest_files=["res://.godot/imported/sparks38.png-c2d037f5ac237be2653b93eb4d01bc48.ctex"]
 
 [params]
 

@@ -59,13 +59,13 @@ func _ready():
 	add_child(pet_hint)
 	boss_bar = ProgressBar.new()
 	boss_bar.position = Vector2(680,133)
-	boss_bar.size = Vector2(560,28)
 	boss_bar.show_percentage = false
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color("#ff795f")
 	boss_bar.add_theme_stylebox_override("fill",fill)
 	boss_bar.hide()
 	add_child(boss_bar)
+	boss_bar.size=Vector2(560,28)
 	var difficulty := Label.new()
 	difficulty.position = Vector2(1680,36)
 	difficulty.text = Main.get_difficulty_name() + "模式"
@@ -233,15 +233,19 @@ func refresh_items() -> void:
 		key.size.y=slot.size.y
 		var label:Label=slot.get_child(2)
 		label.size.y=slot.size.y
-		label.text="空" if id<0 else Main.GOODS[id][0]
+		label.text="空" if id<0 else Main.good_title(id)
 		label.visible=not compact
-		slot.tooltip_text="空格位" if id<0 else "%d  %s  ·  %s"%[i+1,Main.GOODS[id][0],Main.GOODS[id][1]]
+		slot.tooltip_text="空格位" if id<0 else "%d  %s  ·  %s"%[i+1,Main.good_title(id),Main.good_effect(id)]
 func use_item(i: int) -> void:
 	if get_tree().paused or player.is_dead or i<0 or i>=Main.pack.size():
 		return
-	match Main.pack[i]:
+	var arena:=get_parent()
+	if not arena.arts.running or arena.is_game_over: return
+	var item:=int(Main.pack[i])
+	match item:
 		0:
 			if player.now_hp>=player.max_hp:
+				arena.expedition.tell("生命已满，果汁已保留")
 				return
 			player.now_hp = mini(player.max_hp,player.now_hp+5)
 		1:
@@ -252,10 +256,46 @@ func use_item(i: int) -> void:
 			get_parent().freeze_time += 3.0
 		Main.ZERO_ITEM:
 			if Main.energy>=100.0:
+				arena.expedition.tell("能量已满，流沙瓶已保留")
 				return
 			Main.energy=minf(100.0,Main.energy+Main.ZERO_CHARGE)
+		6:
+			if player.dash_cooldown<=0.0 or player.dash_left>0.0:
+				arena.expedition.tell("闪避冷却时使用，回风符已保留")
+				return
+			player.dash_cooldown=0.0
+		7:
+			var cleared:=0
+			for bolt in get_tree().get_nodes_in_group("hostile_shots"):
+				if not bolt.is_queued_for_deletion() and bolt.global_position.distance_squared_to(player.global_position)<=520*520:
+					bolt.queue_free()
+					cleared+=1
+			if cleared==0:
+				arena.expedition.tell("附近没有敌弹，净空雷已保留")
+				return
+			var pulse:=preload("res://player/pulse.gd").new()
+			pulse.radius=520
+			arena.add_child(pulse)
+			pulse.global_position=player.global_position
+			arena.arts.kick(6.0,Vector2.UP)
+			arena.expedition.tell("净空雷    /    清除 %d 枚敌弹"%cleared)
+		8:
+			if Main.job==Main.XIAN:
+				if Main.relic("qi")>=100:
+					arena.expedition.tell("剑意已满，剑意露已保留")
+					return
+				arena.arts.charge(35)
+				arena.arts.refresh()
+			else:
+				if not Main.active_ready() or player.arc_cd<=0:
+					arena.expedition.tell("职业技能冷却时使用，聚星露已保留")
+					return
+				player.arc_cd=maxf(0,player.arc_cd-5)
 		_:
 			return
+	if item!=7:
+		arena.arts.crest(player.global_position)
+		arena.expedition.tell("已用 "+Main.good_title(item)+"    /    "+Main.good_effect(item))
 	Main.pack[i] = -1
 	refresh_items()
 	SoundManager.play_sfx("equip",-10)

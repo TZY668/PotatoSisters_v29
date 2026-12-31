@@ -22,10 +22,14 @@ var contact_damage := 1
 
 @onready var sprite34:AnimatedSprite2D=$AnimatedSprite2D
 var frozen34:=false
+var haste:=false
+var arena_map
 func _ready() -> void:
 	if Main.mobile_lite:
 		max_slides=2
 		collision_mask=2
+	arena_map=get_parent().get_parent()
+	haste=(Main.trials()&1)!=0
 	target = get_tree().get_first_node_in_group("player")
 	if not Main.mobile_lite: sprite34.material=sprite34.material.duplicate()
 	else: sprite34.material=null
@@ -131,7 +135,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	iced=maxf(0,iced-delta)
-	if iced>0 or get_tree().current_scene.freeze_time>0:
+	if iced>0 or arena_map.freeze_time>0:
+		if frozen34: return
 		modulate = Color("#8ddfff")
 		frozen34=true
 		sprite34.speed_scale=0.0
@@ -145,7 +150,7 @@ func _process(delta: float) -> void:
 	var displacement:Vector2=target.global_position-global_position
 	var distance:=displacement.length()
 	dir=displacement/distance if distance>0 else Vector2.ZERO
-	if not is_boss:
+	if not is_boss and enemy_type!="melee":
 		special(delta,distance)
 	if enemy_type in ["ranged","mage"] and not is_boss:
 		var strafe:=dir.orthogonal()*flank
@@ -161,16 +166,16 @@ func _process(delta: float) -> void:
 		velocity = Vector2.ZERO
 	elif sprint>0:
 		velocity = aim * 660.0
-	if Main.trials()&1 and sprint<=0: velocity*=1.2
+	if haste and sprint<=0: velocity*=1.2
 	if Main.mobile_lite and not is_boss and windup<=0 and sprint<=0: velocity+=crowd_push.limit_length(400.0)
-	if move_and_slide() and enemy_type in ["mage","ranged","medic"] and flank_lock<=0:
+	if not velocity.is_zero_approx() and move_and_slide() and enemy_type in ["mage","ranged","medic"] and flank_lock<=0:
 		flank*=-1
 		flank_lock=0.48
 	flank_lock=maxf(0,flank_lock-delta)
 	if sprite34.flip_h!=(dir.x<0): sprite34.flip_h=dir.x<0
 
 func _fire_projectile(angle: float = 0.0) -> void:
-	var projectile = PROJECTILE_SCENE.instantiate()
+	var projectile = arena_map.mobile_pool.take(1) if Main.mobile_lite else PROJECTILE_SCENE.instantiate()
 	projectile.direction = dir.rotated(angle)
 	projectile.speed = 300.0 + min(float(get_tree().current_scene.get_node("game_ui").now_round_num) * 2.0, 100.0)
 	get_tree().current_scene.add_child(projectile)
@@ -183,7 +188,7 @@ func enemy_hurt(hurt: float, is_critical: bool = false) -> void:
 	var final_damage:=Main.outgoing_damage(target as Player,hurt)
 	if is_critical:
 		final_damage *= float(target.get("pet_crit_multiplier"))
-		_show_critical_text()
+		if not Main.mobile_lite: _show_critical_text()
 	if enemy_type=="guard" and aura>0:
 		final_damage *= 0.35
 	if stagger>0: final_damage*=1.25
@@ -221,7 +226,8 @@ var fallen:=false
 func enemy_dead():
 	if fallen or not is_inside_tree() or is_queued_for_deletion(): return
 	fallen=true
-	Main.animation_scene_obj.run_animation({"ani_name": "enemy_dead", "position": global_position, "scale": Vector2(1.1, 1.1) if is_boss else Vector2(0.7, 0.7)})
+	if Main.mobile_lite: get_tree().current_scene.mobile_hits.fall(global_position,is_boss)
+	else: Main.animation_scene_obj.run_animation({"ani_name": "enemy_dead", "position": global_position, "scale": Vector2(1.1, 1.1) if is_boss else Vector2(0.7, 0.7)})
 	if has_node("/root/SoundManager"):
 		SoundManager.play_sfx("boss_dead" if is_boss else "enemy_dead", -6 if is_boss else -10)
 	died.emit(self)
@@ -242,6 +248,9 @@ var casting := 0
 var ring_count := 10
 
 func sparks(at: Vector2, crit: bool, blast: bool) -> void:
+	if Main.mobile_lite:
+		get_tree().current_scene.mobile_hits.hit(at,crit,blast)
+		return
 	var fx := preload("res://enemy/sparks.gd").new()
 	fx.position = at
 	fx.critical = crit
@@ -268,7 +277,7 @@ func skill_tick(delta: float) -> bool:
 					target.call("take_enemy_hit",contact_damage+1)
 			else:
 				for i in range(ring_count):
-					var shot = PROJECTILE_SCENE.instantiate()
+					var shot = arena_map.mobile_pool.take(1) if Main.mobile_lite else PROJECTILE_SCENE.instantiate()
 					shot.direction = Vector2.RIGHT.rotated(TAU*i/ring_count+casting*0.22)
 					shot.speed = 275.0 if hp>full_health*0.5 else 335.0
 					shot.damage = contact_damage

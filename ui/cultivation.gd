@@ -45,16 +45,18 @@ func apply_choice(op:String,id:int) -> void:
 		return
 	if op=="element" and Main.relic("element")==id: return
 	var prev:=Main.relic("cult")
-	var full:=Main.layer()==12
+	var from_layer:=Main.layer()
+	var full:=from_layer==12
 	if not Main.dao_apply(op,hero,wave,id):
 		message="未完成，余额和进度不变。请检查存档后重试。"
 	else:
 		if op=="advance":
 			var ok:=prev!=Main.relic("cult")
-			message=Main.realm_title()+"    "+Main.breakthrough_text(prev,full) if ok else "未能破境。修为与丹效保留，下次成功率增加 20 个百分点。"
+			message=Main.realm_title()+"    "+Main.breakthrough_text(prev,full) if ok else "未能破境，修为与丹效保留。下波可再试，当前成功率 %d%%。"%Main.chance()
 			var fx:=preload("res://ui/ascension.gd").new()
 			add_child(fx)
-			fx.start(ok,full,message)
+			fx.name="Breakthrough"
+			fx.start(ok,full,message,-1,from_layer)
 		else:
 			SoundManager.play_sfx("equip",-12,1.0)
 			message={"element":"五行已定，种入或租用灵根后生效。","plant":"灵根已入气海，本局一直有效。","study":"闭关结束，修为已计入当前层。","rent":"天灵根已租至下一波结束。","open":"经脉已通，本境可修至十二层。","pill":"丹药入体，成功率增加 30 个百分点，直至破境。"}[op]
@@ -96,7 +98,7 @@ func render() -> void:
 	line("本层圆满" if lv==cap else "本层修为   %d / %d"%[hero.now_exp,hero.max_exp],136,355,600,26)
 	if st<4:
 		var extra:=Main.relic("pity34")*20+Main.relic("pill34")*30
-		if extra>0: line("丹药与重试 +%d%%"%extra,386,355,340,21,GOLD)
+		if extra>0: line("丹药与重试 +%d%%"%extra,464,355,292,21,GOLD)
 	for i in range(12):
 		var box:=ColorRect.new()
 		box.position=Vector2(137+i*51,425)

@@ -88,7 +88,7 @@ func _draw() -> void:
 		draw_rect(Rect2(126+fill,347,4,20),LIGHT)
 	for i in range(1,10):
 		draw_rect(Rect2(128+29.5*i,350,2,14),Color("#141830"))
-	text_at(Vector2(128,386),"%.1f%%   ·   每秒消耗 %.1f%%"%[Main.energy,Main.drain_rate()] if Main.energy>0 else "使用「武士-零」补充能量",17,Color("#d4d7ed"),290)
+	text_at(Vector2(128,386),"%.1f%%   ·   每秒消耗 %.1f%%"%[Main.energy,Main.drain_rate()] if Main.energy>0 else "使用「流沙瓶」补充能量",17,Color("#d4d7ed"),290)
 	var state:String="击败首领解锁" if not Main.active_ready() else ("就绪" if hero.arc_cd<=0 else "%.1f 秒"%hero.arc_cd)
 	Ink.plate(self,Rect2(34,401,411,46),Color("#615978"))
 	var accent:=Color(["65ffce","ff90b2","ffce72","d7acff","5feaff","75ffdd"][Main.job])

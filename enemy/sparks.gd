@@ -1,4 +1,7 @@
 extends Node2D
+const Vis=preload("res://ui/visions.gd")
+func _ready() -> void:
+	texture_filter=TEXTURE_FILTER_NEAREST
 var age := 0.0
 var critical := false
 var impact := false
@@ -10,7 +13,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 func _draw() -> void:
 	var t := age/0.32
-	var radius: float = 200 if impact else 108 if critical else 70
+	if not impact:
+		Vis.impact(self,Main.job,Vector2.ZERO,t,262 if critical else 159)
+		if not critical: return
+	var radius: float = 200 if impact else 108
 	var tone := Color("#fe5e78") if impact else Color("#ffac35") if critical else Color("#6cf3ff")
 	if t<0.32:
 		draw_rect(Rect2(-28,-5,56,10),Color.WHITE)

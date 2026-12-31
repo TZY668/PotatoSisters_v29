@@ -1,182 +1,363 @@
 extends Control
+const Vis=preload("res://ui/visions.gd")
+# The result has already been committed in dao_apply. This scene only reads it.
 const FX=preload("res://ui/blade_light.gd")
+const Ink=preload("res://ui/ink.gd")
+const SERIF=preload("res://art/zhengdao.res")
+const SANS=preload("res://art/tianwai.res")
+const SKY=[preload("res://art/sky38_0.png"),preload("res://art/sky38_1.png"),preload("res://art/sky38_2.png"),preload("res://art/sky38_3.png")]
 const FIRST=["假天地之奇","窥天地之法","夺天地之精","抽天地之髓"]
-const LAST=["一剑立道基","炉中结金丹","破丹生元婴","神游九霄外"]
-const VERSE=FIRST
 const ENDING=["以筑道基","以炼金丹","以成元婴","以得其神"]
-const SEAL=["道基天成","丹成九转","元婴出窍","神游太虚"]
+const SEAL=["玉台筑基","九转丹成","莲开化婴","神游太虚"]
 const FAIL=["道基未稳","丹火未凝","元婴未醒","神魂未定"]
-const HUES=["#74ffe0","#ffd26e","#c6a5ff","#79dfff"]
+const HUES=["#71ffe1","#ffbb58","#f3a9ef","#81ddff"]
+const PALE=["#d2ffeb","#fff3bc","#ffe0ee","#d8fbff"]
 const WHITE=Color("#fff9e6")
-const GOLD=Color("#ffcf71")
-const C=Vector2(960,491)
+const GOLD=Color("#ffda85")
+const INK=Color("#060e20")
+const C=Vector2(960,418)
+const HIT:=1.58
 var age:=0.0
 var success:=false
 var golden:=false
 var tone:=Color.WHITE
+var paper:=Color.WHITE
 var note:=""
 var stage:=0
 var length:=4.0
 var force:=0.0
-var ridges:Array[PackedVector2Array]=[]
-var script_font:=SystemFont.new()
 var previous:Control
-func start(ok:bool,full:bool,msg:String,preview:int=-1) -> void:
+var level:=10
+var previewing:=false
+var retry:=0
+var target:=""
+var source:=""
+var display_tick:=-1
+var min_input:=0.35
+var actor:Texture2D
+var flight:Texture2D
+var lights:Texture2D
+var mini:=false
+var gains:=PackedStringArray()
+
+func start(ok:bool,full:bool,msg:String,preview:int=-1,from_layer:int=0) -> void:
 	process_mode=PROCESS_MODE_ALWAYS
 	size=Vector2(1920,1080)
+	texture_filter=TEXTURE_FILTER_NEAREST
 	mouse_filter=MOUSE_FILTER_STOP
 	focus_mode=FOCUS_ALL
 	previous=get_viewport().gui_get_focus_owner()
 	grab_focus()
+	age=0.0
+	min_input=0.35
+	display_tick=-1
 	success=ok
 	golden=full and ok
-	stage=clampi(Main.relic("cult")-int(ok) if preview<0 else preview,0,3)
-	tone=Color(HUES[stage]).lerp(GOLD,0.30 if golden else 0.0) if ok else Color("#9eb3ce")
+	previewing=preview>=0
+	stage=clampi(preview if previewing else Main.relic("cult")-int(ok),0,3)
+	level=12 if full else clampi(from_layer,10,11)
+	source=Main.REALMS[stage]+Main.LAYERS[level]+"层"
+	target=Main.REALMS[stage+1]
+	tone=Color(HUES[stage]) if ok else Color("#a2bdd4")
+	paper=Color(PALE[stage]) if ok else Color("#cedce7")
 	note=msg
-	length=4.65 if golden else 4.12 if ok else 2.95
+	retry=Main.chance() if not ok else 0
+	gains=PackedStringArray(["生命上限  +%d"%Main.breakthrough_hp(stage,golden),"基础伤害  +%d"%(stage+1),"下波剑意  +%d"%Main.SPIRIT_GAIN[stage]])
+	if golden: gains.append("伤害倍率  ×%.2f"%Main.PERFECT_POWER[stage])
+	length=5.38 if golden else 4.94 if ok else 4.18
 	force=[0.0,0.35,0.7,1.0][Main.shake_level()]
-	script_font.font_names=PackedStringArray(["STKaiti","KaiTi","Noto Serif CJK SC","Songti SC","Noto Sans CJK SC"])
-	script_font.font_weight=700
-	for j in range(3):
-		var m:=PackedVector2Array([Vector2(-42,1130)])
-		for i in range(65):
-			var x:=i*32.0-42
-			var y:=810+j*83-absf(x-960)*0.36+sin(i*0.4+j*3)*57+cos(i*1.65+j)*17+sin(i*4+j)*28
-			m.append(Vector2(x,y))
-		m.append(Vector2(2006,1130))
-		ridges.append(m)
-	SoundManager.play_sfx("charge",-10,0.74)
+	actor=preload("res://player/critters.gd").sprite("cat" if Main.selected_character=="player1" else "dog",0,false,5)
+	flight=Ink.texture("jade",Color("#ffcf73"))
+	lights=Ink.texture("ferry_lamp")
+	mini=Main.mobile_lite and Main.phone.detail==0
+	SoundManager.play_sfx("charge",-11,0.74+0.04*stage)
+	queue_redraw()
+
 func finish() -> void:
+	if is_queued_for_deletion(): return
 	if is_instance_valid(previous) and previous.is_visible_in_tree(): previous.grab_focus()
 	queue_free()
+
 func _input(event:InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey:
 		get_viewport().set_input_as_handled()
-		if age>0.52 and event.is_pressed() and not event.is_echo(): finish()
-func _process(dt:float) -> void:
-	if age<0.86 and age+dt>=0.86: SoundManager.play_sfx("sword",-10,0.72)
-	if age<1.48 and age+dt>=1.48: SoundManager.play_sfx("heaven",-7,0.82 if success else 0.58)
-	if success and age<2.04 and age+dt>=2.04: SoundManager.play_sfx("bell",-11,1.2 if golden else 0.96)
-	age+=dt
-	modulate.a=1-smoothstep(length-0.33,length,age)
-	if age>=length: finish()
-	queue_redraw()
-func caption(s:String,x:float,y:float,px:int,col:Color,a:float) -> void:
-	if a<0.01: return
-	var point:=Vector2(x-925,y+px*0.36)
-	draw_string(script_font,point+Vector2(2,4),s,HORIZONTAL_ALIGNMENT_CENTER,1850,px,Color("#020818",a))
-	draw_string(script_font,point,s,HORIZONTAL_ALIGNMENT_CENTER,1850,px,Color(col,a))
-func _draw() -> void:
-	var t:=age
-	var collapse:=smoothstep(0.25,1.48,t)
-	var impact:=maxf(0,t-1.48)
-	var surge:float=1.0-pow(1.0-minf(1,impact*1.72),4)
-	var jolt:=force*(44 if golden else 30)*exp(-impact*5.8) if impact>0 else force*collapse*8
-	if golden and impact>0.9: jolt+=force*18*exp(-(impact-0.9)*9)
-	var center:=C+Vector2(sin(t*61),cos(t*75))*jolt
-	draw_rect(Rect2(0,0,1920,1080),Color("#050c1a"))
-	var bands:=6 if Main.mobile_lite else 12
-	for j in range(bands):
-		draw_circle(center,880-j*648.0/bands,Color(tone,(0.216+0.108*surge)/bands))
-	for j in range(3):
-		draw_colored_polygon(ridges[j],Color("#243951").lerp(Color("#050c17"),j*0.49))
-	for i in range(2):
-		var ink:=Color("#101c30")
-		var base:=Vector2(86,562) if i==0 else Vector2(1803,579)
-		draw_rect(Rect2(base-Vector2(15,133),Vector2(30,183)),ink)
-		for j in range(5):
-			var eave:=base-Vector2(0,j*26)
-			var span:=53-j*5
-			draw_colored_polygon(PackedVector2Array([eave+Vector2(-span,-6),eave+Vector2(-20,-12),eave+Vector2(0,-32),eave+Vector2(20,-12),eave+Vector2(span,-6),eave+Vector2(36,1),eave+Vector2(-36,1)]),ink)
-			draw_rect(Rect2(eave+Vector2(-5,2),Vector2(10,6)),Color(tone,0.67))
-		draw_line(base-Vector2(0,128),base-Vector2(0,159),ink,3)
-	for k in range(42 if Main.mobile_lite else 84):
-		var drift:=fmod(k*0.618+t*0.08,1.0)
-		var pos:=Vector2(fmod(31+k*473+sin(t+k)*34,1920),940-drift*910)
-		draw_line(pos,pos+Vector2(2,4+k%7),Color(tone,sin(PI*drift)*0.59),1+k%3)
-	var r:=310.0-154.0*collapse+surge*(202.0 if success else -90.0)
-	var fade:=1.0 if success else 1-surge*0.86
-	draw_circle(center,r*0.96,Color("#060d1e",0.87*fade))
-	if success and impact>0.1:
-		insignia(center,r,impact,stage)
-	for i in range(3):
-		draw_arc(center,r*(1+i*0.052),0,TAU,96,Color(tone,fade*(0.87 if i==0 else 0.38)),3 if i==0 else 1)
-	for k in range(48):
-		var a:=k*TAU/48-t*0.23-collapse*1.6
-		var d:=Vector2.from_angle(a)
-		draw_line(center+d*r*1.05,center+d*r*(1.14 if k%4==0 else 1.08),Color(tone,fade*0.78),4 if k%4==0 else 2)
-	var n:=12 if golden else 8
-	for k in range(n):
-		var a:=k*TAU/n+t*0.24+collapse*2.2+surge*0.88
-		var d:=Vector2.from_angle(a)
-		draw_arc(center,r*0.89,a,a+TAU/n*0.74,14,Color(tone,fade*0.68),4)
-		draw_line(center+d*r*0.96,center+d.rotated(TAU*3/n)*r*0.96,Color(tone,fade*0.16),2)
-		var base:=center+d*(r+144-128*surge)
-		FX.blade(self,base,a+PI*(1-surge),103+27*collapse-26*surge,7,tone,fade)
-	if t<1.9:
-		FX.blade(self,center+Vector2(0,180-745*collapse),-PI/2,266,17,tone,0.8*(1-collapse))
-	if impact>0:
-		var a:=maxf(0,1-impact*1.6)
-		draw_arc(center,180+980*surge,0,TAU,96,Color(WHITE,a),10)
-		draw_arc(center,120+805*surge,0,TAU,96,Color(tone,a*0.8),3)
-		if success: draw_line(center-Vector2(0,520),center+Vector2(0,480),Color(tone,a*0.36),110*(1-a)+4)
-		for i in range(32 if Main.mobile_lite else 64):
-			var d:=Vector2.from_angle(i*2.4)
-			var start:=center+d*(130+surge*(260+i%9*66))
-			draw_line(start,start+d*(14+85*a),Color(tone,a),2+i%4)
-	for i in range(5 if golden else 3):
-		var u:=t-(0.88+i*0.23 if i<3 else 1.5+(i-3)*0.09)
-		if u<0 or u>0.43: continue
-		var side:=1 if i%2 else -1
-		FX.bolt(self,Vector2(960+side*(330+i*106),0),center,7*i+floor(u*11),tone,1-u/0.43,6 if i<2 else 12)
-	draw_rect(Rect2(0,0,1920,84),Color("#030814"))
-	draw_rect(Rect2(0,998,1920,82),Color("#030814"))
-	caption("剑 仙    /    "+Main.REALMS[stage]+"    ◆    "+Main.REALMS[stage+1],960,42,29,tone,1)
-	caption("轻触跳过",960,1038,23,WHITE,0.65)
-	if t<1.74:
-		var a:=1-smoothstep(1.42,1.73,t)
-		for i in range(4):
-			var half:=465+i*38
-			var h:=147+i*15
-			var wash:=PackedVector2Array()
-			for k in range(25):
-				wash.append(Vector2(960+cos(k*TAU/25)*half,497+sin(k*TAU/25)*h+sin(3*k+i)*6))
-			draw_colored_polygon(wash,Color("#020818",0.32*a))
-		for i in range(5):
-			caption(FIRST[stage][i],640+i*160,439,121,WHITE,a*smoothstep(i*0.076,i*0.076+0.21,t))
-		if success: caption("  ".join(PackedStringArray(LAST[stage].split(""))),960,602,66,tone,smoothstep(0.62,0.92,t)*a)
-	if impact>0:
-		var a:=smoothstep(0.08,0.37,impact)
-		var title:String=Main.REALMS[stage+1] if success else FAIL[stage]
-		caption(title,960,465,int((146 if success else 90)+60*(1-a)),WHITE,a)
-		caption(["无 瑕 道 基","无 瑕 金 丹","无 瑕 元 婴","无 瑕 化 神"][stage] if golden else SEAL[stage] if success else Main.REALMS[stage]+" · 再炼",960,618,42,tone,a)
-		if success:
-			var calligraphy:=GOLD if golden else tone
-			for i in range(5):
-				caption(VERSE[stage][i],1552,260+i*106,86,calligraphy,smoothstep(0.34+i*0.075,0.55+i*0.075,impact))
-			for i in range(4):
-				caption(ENDING[stage][i],368,308+i*108,86,calligraphy,smoothstep(0.84+i*0.08,1.08+i*0.08,impact))
-		draw_rect(Rect2(0,895,1920,90),Color("#071021",0.92*a))
-		caption(note,960,938,32,WHITE,a)
+		if event is InputEventMouseButton and event.device==InputEvent.DEVICE_ID_EMULATION: return
+		if not event.is_pressed() or event.is_echo() or age<min_input: return
+		if event.is_action_pressed("ui_cancel") or age>=HIT+0.8:
+			finish()
+		else:
+			age=HIT+1.32
+			min_input=age+0.29
+			SoundManager.play_sfx("bell",-14,1.15 if success else 0.67)
+			queue_redraw()
 
-func insignia(hub:Vector2,r:float,t:float,kind:int) -> void:
-	var a:=smoothstep(0.1,0.62,t)
-	for i in range(12):
-		var angle:=i*TAU/12+t*0.28
+func _process(dt:float) -> void:
+	if age<0.84 and age+dt>=0.84: SoundManager.play_sfx("sword",-11,0.7+0.045*stage)
+	if age<HIT and age+dt>=HIT: SoundManager.play_sfx("heaven",-7,0.82+stage*0.05 if success else 0.57)
+	if success and age<2.08 and age+dt>=2.08: SoundManager.play_sfx("bell",-12,0.90+stage*0.09)
+	if golden and age<2.64 and age+dt>=2.64: SoundManager.play_sfx("bell",-14,1.42)
+	age+=dt
+	modulate.a=1-smoothstep(length-0.32,length,age)
+	if age>=length:
+		finish()
+		return
+	# Preserve all key moments. Only the ornamental hold is sampled at 24/30 on mobile.
+	var tick:=int(age*(24 if mini else 30))
+	if not Main.mobile_lite or age>1.22 and age<2.24 or tick!=display_tick:
+		display_tick=tick
+		queue_redraw()
+
+func text_at(s:String,x:float,y:float,px:int,col:Color,a:float,brush:bool=false) -> void:
+	if a<0.012: return
+	var font:=SERIF if brush else SANS
+	var pos:=Vector2(roundf(x)-920,roundf(y+px*0.36))
+	if brush:
+		draw_string(font,pos+Vector2(3,5),s,HORIZONTAL_ALIGNMENT_CENTER,1840,px,Color("#041125",a))
+	draw_string(font,pos,s,HORIZONTAL_ALIGNMENT_CENTER,1840,px,Color(col,a))
+
+func jewel(at:Vector2,rad:float,col:Color) -> void:
+	draw_colored_polygon(PackedVector2Array([at-Vector2(0,rad),at+Vector2(rad*0.7,0),at+Vector2(0,rad),at-Vector2(rad*0.7,0)]),col)
+
+func sky(at:Vector2,t:float,u:float) -> void:
+	var offset:=(at-C)*0.40
+	draw_texture_rect(SKY[stage],Rect2(offset-Vector2(16,9),Vector2(1952,1098)),false,Color(0.89,0.91,0.99) if success or u<=0 else Color(0.49,0.61,0.73))
+	for i in range(16 if mini else 29 if Main.mobile_lite else 49):
+		var v:=fposmod(i*0.618+t*(0.07+0.014*(i%4)),1)
+		var pt:=Vector2(fposmod(137*i+sin(t+i)*34+40,1920),836-764*v).snapped(Vector2(3,3))
+		var light:=Color(GOLD if i%3 else tone,sin(PI*v)*0.88)
+		draw_rect(Rect2(pt,Vector2(4,5+i%3*3)),light)
+		if i%4==0: draw_rect(Rect2(pt+Vector2(-5,1),Vector2(14,2)),light)
+	for side in [-1,1]:
+		var pos:=Vector2(960+side*164,650)+offset
+		draw_texture_rect(lights,Rect2(pos-Vector2(23,28+6*sin(t*3+side)),Vector2(46,52)),false)
+		if mini: continue
+		for i in range(7):
+			var v:=fposmod(t*0.13+i*0.15,1)
+			var p:=Vector2(960+side*(222+i*78+46*v),696+i%4*19)
+			draw_line(p,p+Vector2(9+64*v,0),Color(paper,0.61*sin(PI*v)),3)
+
+func _draw() -> void:
+	if not actor: return
+	var t:=age
+	var gather:=smoothstep(0.23,HIT,t)
+	var u:=maxf(0,t-HIT)
+	var spread:=1.0-pow(1-minf(1,u*1.67),4)
+	var shake:=force*(42 if golden else 29)*exp(-u*6.5) if u>0 else force*gather*7.0
+	if golden and u>1.06: shake+=force*14*exp(-(u-1.06)*9.0)
+	var hub:=C+Vector2(sin(t*66),cos(t*79))*shake
+	sky(hub,t,u)
+	if success: Vis.ascent(self,stage,u,golden,level==11)
+	var rad:=275.0-171.0*gather+spread*(165.0 if success else -93.0)
+	var fade:=1.0 if success else 1.0-spread
+	var edge:=Color(tone,0.74*fade)
+	if fade>0.01:
+		draw_circle(hub,rad+12,Color(INK,0.76*fade))
+		draw_arc(hub,rad,0,TAU,64,edge,4)
+		draw_arc(hub,rad+13,0,TAU,64,Color(paper,0.54*fade),2)
+		dial(hub,rad,t,spread,fade)
+		if t<HIT: invocation(hub,t,gather,rad)
+		if success and u>0.04:
+			vision(hub,rad,u)
+	if u<0.49:
+		var inward:=1-smoothstep(0.10,0.46,u)
+		var head:=hub+Vector2(0,96+180*gather)
+		var power:=0.5+0.5*smoothstep(0.1,1,t)
+		draw_set_transform(head,-PI/2)
+		draw_texture_rect(Ink.texture("great",Color("#ffda82")),Rect2(-103,-110,505,222),false,Color(1,1,1,inward*power))
+		draw_set_transform(Vector2.ZERO)
+		for k in range(5 if golden else 3):
+			var v:=t-(0.82+0.265*k if k<3 else 1.48+(k-3)*0.12)
+			if v<=0 or v>=0.38: continue
+			FX.bolt(self,Vector2(960+(1 if k%2 else -1)*(280+k*114),0),hub,k*5+floor(v*14),tone,sin(v*PI/0.38),7+k*1.7)
+	if u>0 and u<0.73:
+		var power:=1-smoothstep(0.07,0.72,u)
+		draw_arc(hub,109+spread*980,0,TAU,64,Color(WHITE,power),11)
+		draw_arc(hub,90+spread*860,0,TAU,64,Color(tone,power),5)
+		for i in range(17 if mini else 32):
+			var d:=Vector2.from_angle(2.4*i)
+			var p:=hub+d*(94+spread*(334+64*(i%9)))
+			draw_line(p,p+d*(14+power*86),Color(GOLD if i%2 else WHITE,power),3+i%5)
+	var step:=Vector2(960,720)+(hub-C)*0.5
+	var bob:=sin(t*3.3)*4+gather*6+(sin(u*4.6)*9+34)*spread if success else 0.0
+	draw_set_transform(step+Vector2(0,54),0,Vector2(1,0.16))
+	draw_arc(Vector2.ZERO,117+14*sin(t*3),0,TAU,40,Color(tone,0.8),6)
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(actor,Rect2(step-Vector2(86,94+bob),Vector2(172,172)),false)
+	if t<HIT+0.13:
+		var a:=1-smoothstep(HIT-0.30,HIT+0.11,t)
+		for k in range(3):
+			var v:=smoothstep(0.18+k*0.18,0.53+k*0.18,t)
+			var p:=step+Vector2((k-1)*109,-68).lerp(hub-step,0.90*v)
+			draw_texture_rect(lights,Rect2(p-Vector2(28,32),Vector2(56,64)),false,Color(1,1,1,a))
+	if u>0: result(u,hub)
+	chrome(u)
+
+func dial(p:Vector2,r:float,t:float,spread:float,a:float) -> void:
+	var n:=12 if level==12 else 8
+	for i in range(n):
+		var angle:=TAU*i/n+t*0.29+2.3*smoothstep(0.1,HIT,t)+0.75*spread
 		var d:=Vector2.from_angle(angle)
-		var n:=d.orthogonal()
-		var root:=hub+d*r*0.64
-		var tip:=hub+d*r*0.89
-		match kind:
+		var pos:=p+d*(r+92-65*spread)
+		draw_arc(p,r*0.94,angle,angle+TAU/n*0.70,9,Color(tone,a*0.51),4)
+		draw_set_transform(pos,angle+PI*(1-spread))
+		draw_texture_rect(flight,Rect2(-56,-17,121,39),false,Color(1,1,1,a))
+		draw_set_transform(Vector2.ZERO)
+		jewel(p+d*(r+8),9,Color(GOLD,a))
+		if spread<1:
+			draw_line(p+d*r*0.90,p+d.rotated(3*TAU/n)*r*0.90,Color(tone,a*0.34*(1-spread)),2)
+	if golden and t>HIT+1.06:
+		var q:=smoothstep(HIT+1.06,HIT+1.61,t)
+		if q<1: draw_arc(p,r+210*q,0,TAU,56,Color(GOLD,1-q),7)
+
+# Each realm keeps a different silhouette after the lightning has subsided.
+func vision(p:Vector2,r:float,u:float) -> void:
+	var a:=smoothstep(0.04,0.63,u)
+	var center:=p-Vector2(0,146)
+	match stage:
+		0:
+			for side in [-1,1]:
+				for j in range(4):
+					var h:float=74+j*12
+					var pos:=p+Vector2(side*(165+j*16),114-j*34+44*(1-a))
+					draw_line(pos,pos+Vector2(0,h),Color(tone,0.55*a),6)
+			for j in range(3):
+				var span:=92.0-j*18
+				draw_line(center+Vector2(-span,28-25*j),center+Vector2(span,28-25*j),Color(tone,a),9)
+			jewel(center-Vector2(0,42),17,Color(WHITE,a))
+		1:
+			for j in range(3):
+				draw_set_transform(center,u*0.65+j*PI/3,Vector2(1,0.50))
+				draw_arc(Vector2.ZERO,92,0,TAU,32,Color(GOLD,0.64*a),4)
+			draw_set_transform(Vector2.ZERO)
+			draw_circle(center,50+5*sin(u*5),Color(tone,0.21*a))
+			draw_circle(center,34,Color(tone,a))
+			draw_circle(center-Vector2(4,5),23,Color(WHITE,a))
+			for i in range(9):
+				jewel(center+Vector2.from_angle(TAU*i/9-u*0.6)*67,7,Color(WHITE,a))
+		2:
+			for j in range(-3,4):
+				var tip:=center+Vector2(0,48)
+				var d:=Vector2.from_angle(-PI/2+j*(0.15+0.28*a))
+				var edge:=d.orthogonal()*19
+				var span:=90-8*absf(j)
+				var poly:=PackedVector2Array([tip,tip+d*38-edge,tip+d*span,tip+d*39+edge,tip])
+				draw_colored_polygon(poly,Color("#b075bf",a*0.62))
+				draw_polyline(poly,Color(paper,a),3)
+			var spirit:=center-Vector2(0,19+24*a+sin(u*4)*5)
+			draw_texture_rect(actor,Rect2(spirit-Vector2(44,44),Vector2(88,88)),false,Color(1.4,1.2,1.6,0.94*a))
+		3:
+			var stars:=PackedVector2Array()
+			for j in range(7):
+				var pt:=center+Vector2(-133+45*j,[-31,-16,18,33,14,-19,-8][j])
+				stars.append(pt)
+				jewel(pt,10+4*sin(u*5+j),Color(WHITE,a))
+			draw_polyline(stars,Color(tone,a),3)
+			for j in range(3):
+				var anchor:=Vector2(1530-590*fposmod(u*0.2,1)+67*j,201+j*31)
+				var lift:=sin(u*5+j)*18
+				draw_polyline(PackedVector2Array([anchor+Vector2(-36,lift),anchor-Vector2(11,4),anchor+Vector2(0,2),anchor+Vector2(9,-4),anchor+Vector2(34,lift-3)]),Color(paper,a),5)
+	if not mini:
+		for k in range(8):
+			var angle:=PI*k/4+u*0.16
+			var d:=Vector2.from_angle(angle)
+			var base:=p+d*r*0.84
+			for j in range(3):
+				var pos:=base+d*(6*j)
+				if (k>>j)&1:
+					draw_line(pos-d.orthogonal()*18,pos+d.orthogonal()*18,Color(tone,0.46*a),3)
+				else:
+					for side in [-1,1]:
+						draw_line(pos+d.orthogonal()*5*side,pos+d.orthogonal()*18*side,Color(tone,0.46*a),3)
+
+func verse(s:String,x:float,u:float,delay:float) -> void:
+	var a:=smoothstep(delay,delay+0.38,u)
+	if a<=0: return
+	var h:=s.length()*84+52
+	var top:=419.0-h/2.0
+	draw_rect(Rect2(x-53,top,106,h),Color(INK,0.72*a))
+	for side in [-1,1]:
+		draw_line(Vector2(x+side*48,top+7),Vector2(x+side*48,top+h-7),Color(GOLD,0.41*a),2)
+		jewel(Vector2(x,419.0+side*(h*0.5+6)),9,Color(GOLD,a))
+	for j in range(s.length()):
+		var amt:=smoothstep(delay+0.085*j,delay+0.27+0.085*j,u)
+		text_at(s[j],x,top+65+j*84-13*(1-amt),64,WHITE,amt,true)
+
+func result(u:float,hub:Vector2) -> void:
+	var a:=smoothstep(0.14,0.51,u)
+	if success:
+		verse(FIRST[stage],1462,u,0.27)
+		verse(ENDING[stage],458,u,0.55)
+		var scale_in:=1.0+0.62*(1.0-a)
+		draw_set_transform(hub,0,Vector2.ONE*scale_in)
+		text_at(target,0,26,146,WHITE,a,true)
+		draw_set_transform(Vector2.ZERO)
+		text_at("第 一 层",960,545,34,paper,a)
+		if golden:
+			var stamp:=smoothstep(0.94,1.11,u)
+			draw_set_transform(Vector2(1143,448),-0.09,Vector2.ONE*(1+0.7*(1-stamp)))
+			draw_rect(Rect2(-28,-57,56,114),Color("#be382c",stamp))
+			draw_rect(Rect2(-24,-53,48,106),Color(WHITE,stamp*0.86),false,2)
+			text_at("无",0,-25,37,WHITE,stamp,true)
+			text_at("瑕",0,23,37,WHITE,stamp,true)
+			draw_set_transform(Vector2.ZERO)
+	else:
+		draw_rect(Rect2(534,306,852,208),Color(INK,0.87*a))
+		text_at(FAIL[stage],960,384,90,WHITE,a,true)
+		text_at("仍在"+source+"    ·    丹药效果保留",960,468,30,paper,a)
+
+func chrome(u:float) -> void:
+	draw_rect(Rect2(0,0,1920,78),INK)
+	draw_line(Vector2(0,77),Vector2(1920,77),Color(tone,0.58),2)
+	text_at("破 境 试 演" if previewing else "照 夜 剑 诀",185,39,28,GOLD,1)
+	var heading:=source+"    →    "+target+("一层" if u>0.31 and success else "境")
+	if not success and u>0.31: heading=source+"    ·    修为未损"
+	text_at(heading,960,39,33,WHITE,1)
+	var tap:="轻触" if Main.mobile_lite else "点击"
+	text_at(tap+("查看结果" if u<0.8 else "继续"),1735,39,25,paper,0.93)
+	draw_rect(Rect2(0,850,1920,230),INK)
+	draw_line(Vector2(160,850),Vector2(1760,850),Color(tone,0.7),2)
+	if u<0.29:
+		text_at(SEAL[stage],960,939,58,paper,1,true)
+		for j in range(12):
+			jewel(Vector2(718+j*44,1025),10,Color(GOLD if j>=10 else tone,1.0 if j<level and age>0.065*j else 0.19))
+		return
+	var a:=smoothstep(0.29,0.55,u)
+	if not success:
+		text_at("下波可再试    ·    成功率上限为 100%" if previewing else "下波结算可再试    ·    当前成功率  %d%%"%retry,960,935,43,WHITE,a)
+		text_at("修为、灵根与丹效均已保留",960,1010,30,tone,a)
+		return
+	var badge:="十二层无瑕" if golden else "破境所得"
+	text_at(badge+"     /     "+Main.REALM_ART[stage],960,915,39,GOLD if golden else paper,a)
+	var n:=gains.size()
+	var pitch:=1520.0/n
+	for i in range(n):
+		if i>0: jewel(Vector2(200+i*pitch,1000),8,Color(tone,a*0.7))
+		text_at(gains[i],200+(i+0.5)*pitch,999,34,WHITE,smoothstep(0.40+0.085*i,0.67+0.085*i,u))
+
+func invocation(hub:Vector2,t:float,gather:float,r:float) -> void:
+	var a:=smoothstep(0.05,0.33,t)*(1.0-smoothstep(1.25,HIT,t))
+	if a<=0: return
+	var n:int=[8,9,7,7][stage]
+	var stars:=PackedVector2Array()
+	for i in range(n):
+		var angle:=TAU*i/n-1.25*gather+t*0.35
+		var d:=Vector2.from_angle(angle)
+		var normal:=d.orthogonal()
+		var p:=hub+d*(r+154.0*(1-gather)+17)
+		var color:=Color(tone,a)
+		match stage:
 			0:
-				for k in range(3):
-					var x:=root+d*k*26
-					draw_line(x-n*22,x+n*22,Color(tone,a*0.66),7)
+				for j in range(3):
+					var pos:=p+d*j*10
+					draw_line(pos-normal*25,pos+normal*25,color,5)
 			1:
-				draw_arc(hub,r*0.76,angle,angle+0.46,12,Color(GOLD,a*0.55),9)
-				draw_circle(tip,10,Color(WHITE,a))
+				draw_circle(p,18,Color(GOLD,a*0.28))
+				draw_circle(p,9,Color(WHITE,a))
+				draw_arc(hub,p.distance_to(hub),angle,angle+0.43,9,color,3)
 			2:
-				draw_polyline(PackedVector2Array([root,root+d*48+n*32,tip,root+d*48-n*32,root]),Color(tone,a*0.72),5)
+				draw_polyline(PackedVector2Array([p-d*46,p-normal*22,p+d*66,p+normal*22,p-d*46]),color,4)
 			3:
-				var length:=58+sin(t*5+i*1.4)*22
-				FX.blade(self,root,angle,length,6,tone,a)
+				var star:=hub+Vector2((i-3)*166,[-126,-67,12,63,41,-22,-66][i])*(1.0-gather)
+				jewel(star,17,Color(WHITE,a))
+				stars.append(star)
+	if stars.size()>1: draw_polyline(stars,Color(tone,a*0.86),3)

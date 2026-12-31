@@ -26,8 +26,8 @@ func _process(dt:float) -> void:
 	if ranks==kit.slot_levels and models==kit.slot_types and pulse<=0: return
 	if not ranks.is_empty() and ranks!=kit.slot_levels:
 		pulse=0.75
-	ranks=kit.slot_levels.duplicate()
-	models=kit.slot_types.duplicate()
+	if ranks!=kit.slot_levels: ranks=kit.slot_levels.duplicate()
+	if models!=kit.slot_types: models=kit.slot_types.duplicate()
 	pulse=maxf(0,pulse-dt/Engine.time_scale)
 	queue_redraw()
 

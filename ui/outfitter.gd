@@ -22,6 +22,11 @@ var info:Array[Dictionary]=[]
 var status:=""
 var pulse:=0.0
 var currency:="金币"
+var bag_buttons:Array[Button]=[]
+var recycle_slot:=-1
+var recycle_id:=-1
+var shown:Dictionary={}
+var cancel:=Button.new()
 func button(b:Button,s:String,r:Rect2,fn:Callable) -> void:
 	b.text=s
 	b.position=r.position
@@ -52,6 +57,20 @@ func _ready() -> void:
 		b.mouse_entered.connect(b.queue_redraw)
 		b.mouse_exited.connect(b.queue_redraw)
 		tiles.append(b)
+	# Selling always takes a second action in the detail pane. The bag is read-only outside its tab.
+	for i in range(5):
+		var b:=Button.new()
+		b.flat=true
+		b.focus_mode=FOCUS_NONE
+		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		for st in ["normal","hover","pressed","focus","disabled"]:
+			b.add_theme_stylebox_override(st,StyleBoxEmpty.new())
+		b.position=Vector2(272+i*98,922)
+		b.size=Vector2(97,98)
+		add_child(b)
+		b.pressed.connect(inspect_slot.bind(i))
+		bag_buttons.append(b)
+	button(cancel,"取消回收",Rect2(1331,850,479,77),cancel_sale)
 	button(buy,"",Rect2(1331,737,479,98),commit)
 	button(extra,"卸下一张",Rect2(1331,851,204,76),remove_card)
 	button(expand,"",Rect2(1549,851,261,76),arena.expand_slots)
@@ -59,6 +78,7 @@ func _ready() -> void:
 	set_process(false)
 func browse(id:int) -> void:
 	page=id
+	recycle_slot=-1
 	selected=0
 	status=""
 	currency=Main.money("金币")
@@ -78,23 +98,52 @@ func grab_action() -> void:
 	if not buy.disabled: buy.grab_focus()
 	elif extra.visible and not extra.disabled: extra.grab_focus()
 	else: tabs[page].grab_focus()
+func inspect_slot(i:int) -> void:
+	if page!=1 or i<0 or i>=Main.pack.size() or int(Main.pack[i])<0: return
+	if i==recycle_slot:
+		cancel_sale()
+		return
+	recycle_slot=i
+	recycle_id=Main.pack[i]
+	status=""
+	refresh()
+	buy.grab_focus()
+func cancel_sale() -> void:
+	recycle_slot=-1
+	status=""
+	refresh()
+	grab_action()
 func choose(i:int) -> void:
+	if i<0 or i>=info.size(): return
+	recycle_slot=-1
 	selected=i
 	status=""
 	refresh()
 	grab_action()
 func _input(e:InputEvent) -> void:
 	if not is_visible_in_tree() or not e is InputEventKey or not e.pressed or e.echo: return
+	if recycle_slot>=0 and e.keycode==KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		cancel_sale()
+		return
 	var i:int=e.keycode-KEY_1
 	if i>=0 and i<info.size():
 		get_viewport().set_input_as_handled()
 		choose(i)
 func commit() -> void:
 	if not is_visible_in_tree() or buy.disabled or pulse>0.22: return
+	if recycle_slot>=0:
+		var slot:=recycle_slot
+		recycle_slot=-1
+		arena.recycle_item(slot,recycle_id)
+		refresh()
+		grab_action()
+		return
 	arena._select_row(arena.SHOP_ROWS[selected])
 func remove_card() -> void:
 	if pulse<=0.22: arena.unequip_one(selected)
 func receipt(note:String) -> void:
+	recycle_slot=-1
 	status=note
 	pulse=0.50
 	refresh()
@@ -110,46 +159,63 @@ func describe(n:int) -> Dictionary:
 		var id:int=arena.accessory_index(n)
 		var item:Array=arena.ITEMS[id]
 		var count:=int(Main.stock.get(id,0))
+		var cap:int=arena.item_limit(id)
 		d.title=item[0].split(" · ")[-1]
 		d.detail=Main.money(item[1].split("，")[0])
-		d.tag=("职业专属" if n==4 else "持有")+"  "+str(count)+(" / 5" if n>=4 else "")
-		d.pic=badge[[0,1,3,4,6,8][n]]
+		d.tag="持有 %d"%count if not cap else "%d / %d"%[count,cap]
+		d.pic=Goods.tile(9+n)
 		d.price=arena.price(id)
-		d.accent=Color(["ff957b","ff9ab6","90f3df","a7c7ff","ffcc72","caa7ff"][n])
-		d.sub="本局常驻    ·    同款下次 +4 "+currency
-		if n==4:
-			d.pic=Ink.texture(["bow","sword","pistol","staff","volt","jade"][Main.job],GOLD)
-			d.sub=Main.JOBS[Main.job]+"专属    ·    最多持有 5 件"
+		d.accent=Color(["ff957b","7af5ba","8adfff","cda4ff","ffcc72","87ccff","ffdc8a","ff9f80","d1afff"][n])
+		d.block=arena.block_purchase(n,false)
+		d.sub="本局常驻    ·    下件 %d %s"%[d.price+4,currency]
 		if n<4:
 			var current:=int(p.get(item[2]))
+			if n==3:
+				current+=1+p.pet_exp_bonus+int(Main.path_for(arena.game_ui.now_round_num)==1)
+				d.detail=Main.money("拾取经验 +1")
+				d.sub=Main.money("每次拾取的经验，含伙伴与路线加成")
 			d.change="%d    →    %d"%[current,current+item[3]]
-		elif count>=5:
-			d.block="已达持有上限"
-			d.change="5 / 5"
+		elif n==4:
+			var kind:String=p.now_weapons.get_child(0).weapon_type if Main.job==2 and p.now_weapons.get_child_count()>0 else "pistol"
+			d.pic=Ink.texture(["bow","sword",kind,"staff","volt","jade"][Main.job],GOLD)
+			d.sub=Main.JOBS[Main.job]+"专属    ·    本局常驻"
+			if Main.job==2: d.sub="按首把枪的射击间隔预览，所有枪生效"
+			if Main.job in [0,2,5]:
+				d.change="%.3f 秒   →   %.3f 秒"%[Main.arm_interval(kind,count),Main.arm_interval(kind,mini(cap,count+1))]
+			else:
+				d.change="%d   →   %d 像素"%[Main.arm_reach(count),Main.arm_reach(mini(cap,count+1))]
 		elif n==5:
 			var luck:=roundi(Main.chest_rate(arena.game_ui.now_round_num+1)*100)
+			d.detail="宝箱出现率 +3%"
 			d.change="下波 %d%%   →   %d%%"%[luck,mini(40,luck+3)]
-			d.sub="每件 +3%    ·    总上限 40%"
+			d.sub="含当前路线与卡牌加成，总上限 40%"
+		elif n==6:
+			d.change="每波可触发 1 次"
+			d.sub="满血时不消耗机会，受伤后仍可触发"
+			if Main.relic("last_bell")==arena.game_ui.now_round_num: d.change="本波已触发"
+		elif n==7:
+			d.change="%d   →   %d 像素"%[Main.burst_radius(count),Main.burst_radius(mini(count+1,cap))]
+			d.sub="扩大落地清弹和伤害范围，不延长位移"
 		else:
-			var increase:int=[8,32,6,12,26,5][Main.job]
-			var unit:String="%" if Main.job in [0,2,5] else " 像素"
-			d.change="%d%s   →   %d%s"%[count*increase,unit,(count+1)*increase,unit]
+			d.detail="每 5 连击回复 10 剑意" if Main.job==5 else "每 5 连击回能 8%"
+			d.change="连续 10 击    +20 剑意" if Main.job==5 else "连续 10 击    +16% 能量"
+			d.sub="每到 5 的倍数触发，断连后重新计数"
+		if cap>0 and count>=cap and n not in [6,8]: d.change="已满级    %d / %d"%[count,cap]
 	elif page==1:
-		d.title=Main.GOODS[n][0]
+		d.title=Main.good_title(n)
 		d.pic=Goods.picture(n)
 		d.accent=Color(Goods.TINT[n])
 		d.price=arena.cost(n)
-		d.detail=Main.GOODS[n][1]
+		d.detail=Main.good_effect(n)
+		d.block=arena.block_purchase(n,true)
 		var empty:=Main.pack.find(-1)
-		d.tag="携带  ×%d"%Main.pack.count(n)
-		d.sub="战斗中点击快捷格，或按对应数字键"
-		d.change="放入快捷格  %d"%(empty+1) if empty>=0 else "没有空位"
+		d.tag="携带 ×%d"%Main.pack.count(n)
+		d.sub=["满血时保留，可在战斗中使用","多次使用可延长保护时间","重复使用延长时间，移速不叠加","同时冻结敌人与敌方弹幕","立即扩容，本身不占快捷格","能量已满时保留","闪避过程中或已就绪时保留","只清除飞行中的敌弹，无目标时保留","剑意满时保留" if Main.job==5 else "首领战后解锁，技能就绪时保留"][n]
+		d.change="放入快捷格  %d"%(empty+1) if empty>=0 else "先点下方道具回收"
 		if n==4:
-			d.tag="已开  %d / 5"%Main.pack.size()
-			d.sub="买下立即扩容，不占用快捷格"
+			d.tag="已开 %d / 5"%Main.pack.size()
 			d.change="%d 格    →    %d 格"%[Main.pack.size(),mini(5,Main.pack.size()+1)]
-			if Main.pack.size()>=5: d.block="已扩至 5 格"
-		elif empty<0: d.block="背包已满"
+		elif n==8 and Main.job!=5 and not Main.active_ready(): d.change="首领战后可购买"
 	else:
 		var stack:=Main.grades_for(n)
 		var count:=Main.deck.count(n)
@@ -183,16 +249,27 @@ func refresh() -> void:
 	var short:=page==3
 	for i in range(9):
 		var b:=tiles[i]
-		b.visible=short or i<6
-		if not b.visible: continue
-		b.position=Vector2(62+(i%3)*408,260+floori(i/3.0)*(212 if short else 318))
-		b.size=Vector2(392,196 if short else 302)
+		b.visible=true
+		b.position=Vector2(62+(i%3)*408,260+floori(i/3.0)*212)
+		b.size=Vector2(392,196)
 		info.append(describe(i))
 		b.queue_redraw()
-	var d:=info[selected]
+	for i in range(5):
+		bag_buttons[i].visible=page==1 and i<Main.pack.size() and Main.pack[i]>=0
+	if recycle_slot>=0 and (recycle_slot>=Main.pack.size() or Main.pack[recycle_slot]!=recycle_id): recycle_slot=-1
+	cancel.visible=recycle_slot>=0
+	shown=info[selected]
+	if recycle_slot>=0:
+		shown=info[recycle_id].duplicate()
+		shown.block=""
+		shown.price=floori(arena.cost(recycle_id)*0.5)
+		shown.change="回收后余额  %d %s"%[arena.player.gold+shown.price,currency]
+		shown.sub="仅移除第 %d 格的这一件，返还半价"%(recycle_slot+1)
+	var d:=shown
 	buy.disabled=d.block!=""
 	buy.text=d.block if buy.disabled else "装备一张" if short else "购买     %d %s"%[d.price,currency]
-	UI.style(buy,true,31,GOLD)
+	if recycle_slot>=0: buy.text="确认回收   +%d %s"%[d.price,currency]
+	UI.style(buy,true,30,RED if recycle_slot>=0 else GOLD)
 	extra.visible=short
 	expand.visible=short
 	extra.disabled=not Main.deck.has(selected)
@@ -214,29 +291,28 @@ func tile(i:int) -> void:
 	var d:=info[i]
 	var c:Color=d.accent
 	var h:=b.size.y
-	var active:=selected==i
+	var active:=selected==i and recycle_slot<0
 	var r:=Rect2(Vector2.ZERO,b.size)
 	Ink.plate(b,r,c if active else Color("#7285aa") if b.is_hovered() else Color("#32415f"))
 	b.draw_rect(r.grow(-7),Color("#17253f").lerp(c,0.14 if active else 0.04 if b.is_hovered() else 0.0))
 	b.draw_rect(Rect2(10,10,5,h-20),c if active else Color("#384965"))
-	text_at(b,"%02d"%(i+1),30,43,58,21,MUTED)
-	text_at(b,d.tag,114,43,253,22,c,true)
+	var faded:bool=d.block!="" and not d.block.begins_with("还差")
+	var hue:=Color(c,0.62 if faded else 1.0)
+	b.draw_circle(Vector2(75,85),50,Color(c,0.09))
+	picture(b,d.pic,Vector2(75,85),80)
+	text_at(b,"%d"%(i+1),23,33,31,19,hue)
+	text_at(b,d.title,142,64,230,31,PAPER if not faded else MUTED)
+	text_at(b,d.detail,142,105,231,22,c if active else MUTED)
+	b.draw_rect(Rect2(24,130,344,2),Color(c,0.19))
+	text_at(b,d.tag,28,169,172 if page==3 else 121,22,hue)
 	if page==3:
-		picture(b,d.pic,Vector2(73,110),70)
-		text_at(b,d.title,133,102,247,30,PAPER)
-		text_at(b,d.detail,133,150,247,22,MUTED)
-		for j in range(mini(5,Main.equipped_power(i))): b.draw_rect(Rect2(130+34*j,166,26,5),c)
+		for j in range(mini(5,Main.equipped_power(i))): b.draw_rect(Rect2(211+32*j,156,23,7),c)
 	else:
-		b.draw_circle(Vector2(195,107),58,Color(c,0.09))
-		picture(b,d.pic,Vector2(195,107),91)
-		text_at(b,d.title,7,201,378,31,PAPER,true)
-		text_at(b,d.detail,10,237,372,21,MUTED,true)
-		var amount:String="%d %s"%[d.price,currency]
-		if d.block!="" and not d.block.begins_with("还差"): amount=d.block
-		text_at(b,amount,8,280,376,26,GOLD if d.block=="" else RED,true)
+		var amount:String=d.block if faded else "%d %s"%[d.price,currency]
+		text_at(b,amount,144,169,226,25,GOLD if d.block=="" else MUTED if faded else RED,true)
 func _draw() -> void:
 	if info.is_empty(): return
-	var d:=info[selected]
+	var d:=shown
 	var c:Color=d.accent
 	draw_rect(Rect2(Vector2.ZERO,size),NIGHT)
 	for i in range(60):
@@ -245,8 +321,8 @@ func _draw() -> void:
 	text_at(self,"%s    /    第 %d 波"%[Main.JOBS[Main.job],arena.game_ui.now_round_num],370,90,440,29,MUTED)
 	text_at(self,"余额    %d %s"%[arena.player.gold,currency],1132,93,430,36,GOLD,true)
 	Ink.plate(self,Rect2(1290,148,566,888),c)
-	text_at(self,"选中商品" if page!=3 else "卡牌详情",1330,208,310,25,c)
-	text_at(self,"0%d / 0%d"%[selected+1,info.size()],1640,208,173,23,MUTED,true)
+	text_at(self,"回收确认" if recycle_slot>=0 else "商品详情" if page!=3 else "卡牌详情",1330,208,310,25,c)
+	text_at(self,"第 %d 格"%(recycle_slot+1) if recycle_slot>=0 else "%02d / %02d"%[selected+1,info.size()],1640,208,173,23,MUTED,true)
 	var center:=Vector2(1572,351)
 	for i in range(3):
 		draw_rect(Rect2(center-Vector2(145-i*12,95+i*8),Vector2(290-i*24,190+i*16)),Color(c,0.045))
@@ -261,7 +337,11 @@ func _draw() -> void:
 	if page!=3:
 		var after:int=arena.player.gold-d.price
 		var txt:String="购买后余额     %d %s"%[after,currency] if not buy.disabled else d.block
-		text_at(self,txt,1305,894,535,26,GOLD if not buy.disabled else RED,true)
+		if recycle_slot<0:
+			text_at(self,txt,1305,894,535,26,GOLD if not buy.disabled else RED,true)
+			var hint:="本局常驻，购买后自动生效" if page==0 else "战斗中点快捷格或按数字 1–5 使用"
+			if page==0 and selected in [4,6,7,8]: hint="本局持有    "+d.tag
+			text_at(self,hint,1305,968,535,23,MUTED,true)
 	else:
 		var grades:=Main.grades_for(selected)
 		var list:PackedStringArray=[]
@@ -273,15 +353,15 @@ func _draw() -> void:
 	text_at(self,"%d / %d"%[Main.deck.size(),Main.capacity] if page==3 else "%d / %d"%[Main.pack.size()-Main.pack.count(-1),Main.pack.size()],94,1001,173,23,TEAL)
 	for j in range(5):
 		var pos:=Vector2(281+j*98,930)
-		Ink.plate(self,Rect2(pos,Vector2(81,81)),Color("#42547a"))
+		Ink.plate(self,Rect2(pos,Vector2(81,81)),RED if j==recycle_slot else Color("#42547a"))
 		var idx:=int(Main.deck[j]) if page==3 and j<Main.deck.size() else int(Main.pack[j]) if page!=3 and j<Main.pack.size() else -1
 		if idx>=0: picture(self,badge[idx] if page==3 else Goods.picture(idx),pos+Vector2(41,41),56)
 		else: text_at(self,"锁" if j>=(Main.capacity if page==3 else Main.pack.size()) else str(j+1),int(pos.x),983,81,23,MUTED,true)
 	if status!="":
 		text_at(self,status,770,979,480,23,TEAL,true)
 	else:
-		text_at(self,"点击商品查看详情",770,960,480,24,PAPER,true)
-		text_at(self,"数字键选择    /    ← → 切换分类",770,1001,480,21,MUTED,true)
+		text_at(self,"点背包中的道具可半价回收" if page==1 else "点选商品查看效果" if page==0 else "先选卡牌，再装备或卸下",770,960,480,24,PAPER,true)
+		text_at(self,"确认后才会扣款或移除物品" if Main.mobile_lite else "数字 1–9 选择    /    ← → 切换分类",770,1001,480,21,MUTED,true)
 	for i in range(12):
 		if pulse<=0: break
 		var at:=center+Vector2.from_angle(TAU*i/12)*(212-pulse*223)

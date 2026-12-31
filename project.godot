@@ -10,12 +10,17 @@ config_version=5
 
 [application]
 
-config/name="马铃薯姐妹Testv1.2"
-config/version="37.0"
+config/name="喵汪守界录"
+config/use_custom_user_dir.linux=true
+config/use_custom_user_dir.windows=true
+config/use_custom_user_dir.macos=true
+config/custom_user_dir_name="Godot/app_userdata/马铃薯姐妹Testv1.2"
+config/custom_user_dir_name.linux="godot/app_userdata/马铃薯姐妹Testv1.2"
+config/version="41.0"
 config/tags=PackedStringArray("毕设")
 run/main_scene="res://ui/main_menu/main_menu.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
-config/icon="res://icon.svg"
+config/icon="res://art/brand/crest.png"
 
 [autoload]
 

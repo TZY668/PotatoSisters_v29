@@ -2,6 +2,23 @@ extends Node
 
 const BGM_PATH = "res://audio/bgm/4yue5ri_bgm.mp3"
 const SFX_PATHS = {
+	"string":"res://audio/sfx/string.wav",
+	"slice":"res://audio/sfx/slice.wav",
+	"pistol":"res://audio/sfx/pistol.wav",
+	"smg":"res://audio/sfx/smg.wav",
+	"shotgun":"res://audio/sfx/shotgun.wav",
+	"sniper":"res://audio/sfx/sniper.wav",
+	"astra":"res://audio/sfx/astra.wav",
+	"volt":"res://audio/sfx/volt.wav",
+	"jade":"res://audio/sfx/jade.wav",
+	"charged":"res://audio/sfx/charged.wav",
+	"plunge":"res://audio/sfx/plunge.wav",
+	"eclipse":"res://audio/sfx/eclipse.wav",
+	"surge":"res://audio/sfx/surge.wav",
+	"rain":"res://audio/sfx/jade.wav",
+
+	"bell":"res://audio/sfx/bell.wav",
+	"oar":"res://audio/sfx/oar.wav",
 	"heaven":"res://audio/sfx/heaven.wav",
 	"sword":"res://audio/sfx/sword.wav",
 	"charge": "res://audio/sfx/charge.wav",
@@ -18,12 +35,18 @@ const SFX_PATHS = {
 	"player_hurt": "res://audio/sfx/player_hurt.wav",
 }
 
+var streams:Dictionary={}
 var closing:=false
 var bgm_player: AudioStreamPlayer
 var sfx_players: Array[AudioStreamPlayer] = []
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for key in SFX_PATHS:
+		if Main.mobile_lite or LIMIT.has(key) or key in PRIORITY:
+			var path:String=SFX_PATHS[key]
+			if not cached.has(path): cached[path]=load(path) if ResourceLoader.exists(path) else null
+			streams[key]=cached[path]
 	bgm_player = AudioStreamPlayer.new()
 	bgm_player.bus = "Master"
 	bgm_player.volume_db = -18.0
@@ -66,32 +89,50 @@ func stop_bgm():
 	if bgm_player:
 		bgm_player.stop()
 
-func play_sfx(name: String, volume_db := 0.0, pitch_scale := 1.0):
-	if closing: return
-	if name in ["hit","enemy_dead","ready","sword","shoot"]:
+# Do not let simultaneous barrels take all the attack channels or cut off the final strike.
+const LIMIT={"hit":76,"enemy_dead":82,"ready":90,"sword":110,"shoot":85,"string":90,"slice":86,"pistol":60,"smg":47,"shotgun":105,"sniper":130,"astra":105,"volt":96,"jade":90,"rain":70}
+const PRIORITY=["plunge","charged","surge","eclipse","heaven","boss_spawn","boss_dead","wave_complete","player_hurt"]
+var cached:Dictionary={}
+var channel:=0
+var important:=0
+var variation:=0
+var last_barrel:=-999
+func fire(kind:String,heavy:bool=false) -> void:
+	var gun:=kind in ["smg","pistol","shotgun","sniper"]
+	if gun:
 		var now:=Time.get_ticks_msec()
-		if now-int(last_sound.get(name,-1000))<(105 if name=="sword" else 65): return
+		if now-last_barrel<34 and kind in ["smg","pistol"]: return
+		last_barrel=now
+	var pitch:float=[1.0,1.036,0.979,1.014][variation%4]
+	variation+=1
+	if heavy: pitch*=1.17
+	play_sfx(kind,(-17.5 if kind=="smg" else -15.5 if gun else -14.5)+(1.5 if heavy else 0.0),pitch)
+func play_sfx(name: String, volume_db := 0.0, pitch_scale := 1.0):
+	if closing or not SFX_PATHS.has(name): return
+	if LIMIT.has(name):
+		var now:=Time.get_ticks_msec()
+		if now-int(last_sound.get(name,-1000))<int(LIMIT[name]): return
 		last_sound[name]=now
-		volume_db=minf(volume_db,-14.0)
-	if !SFX_PATHS.has(name):
-		return
-	var path = SFX_PATHS[name]
-	if !ResourceLoader.exists(path):
-		return
-	var stream = load(path)
-	for player in sfx_players:
-		if !player.playing:
-			player.stream = stream
-			player.volume_db = volume_db
-			player.pitch_scale = pitch_scale
-			player.play()
-			return
-	var fallback = sfx_players[0]
-	fallback.stop()
-	fallback.stream = stream
-	fallback.volume_db = volume_db
-	fallback.pitch_scale = pitch_scale
-	fallback.play()
+		volume_db=minf(volume_db,-18.5 if name=="hit" else -13.0)
+	if not streams.has(name):
+		streams[name]=load(SFX_PATHS[name]) if ResourceLoader.exists(SFX_PATHS[name]) else null
+	var stream:AudioStream=streams[name]
+	if not stream: return
+	var first:=7 if name in PRIORITY else 0
+	var count:=3 if first==7 else 7
+	var pos:=important if first==7 else channel
+	for k in range(count):
+		if not sfx_players[first+(pos+k)%count].playing:
+			pos=(pos+k)%count
+			break
+	var voice:=sfx_players[first+pos]
+	if first==7: important=(pos+1)%3
+	else: channel=(pos+1)%7
+	if voice.playing: voice.stop()
+	if voice.stream!=stream: voice.stream=stream
+	voice.volume_db=volume_db
+	voice.pitch_scale=pitch_scale
+	voice.play()
 
 # Release playback references before a normal main-menu exit.
 func shutdown_audio() -> void:

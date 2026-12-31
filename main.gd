@@ -140,17 +140,14 @@ const WEAPON_TYPE_CONFIG = {
 }
 
 # Called when the node enters the scene tree for the first time.
+var phone:=preload("res://bg_map/mobile_frames.gd").new()
 var mobile_lite:bool=OS.has_feature("mobile") or "--mobile-test" in OS.get_cmdline_user_args()
 func _ready():
-	if mobile_lite:
-		Engine.max_fps=60
-		get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
-		get_window().content_scale_size=Vector2i(1280,720)
-		get_window().content_scale_factor=2.0/3.0
-	get_window().title="马铃薯姐妹 · 天外来客  V37"
-	print("Tianwai V37 | ",ProjectSettings.globalize_path("res://project.godot"))
+	get_window().title="喵汪守界录  V41"
+	print("Tianwai V41 | ",ProjectSettings.globalize_path("res://project.godot"))
 	ranks.load(PROFILE)
-	if mobile_lite and ranks.get_value("settings","battery34",false): Engine.max_fps=30
+	if mobile_lite:
+		phone.configure(get_window(),int(ranks.get_value("settings","detail38",0)),30 if ranks.get_value("settings","battery34",false) else 60)
 	if copies.is_empty():
 		init_copies()
 	if not ranks.has_section_key("progress","points"):
@@ -160,15 +157,18 @@ func _ready():
 		ranks.set_value("progress","points",credit)
 		ranks.save(PROFILE)
 	init_duplicate_node()
-	animation_scene = load("res://animations/animations.tscn")
-	animation_scene_obj = animation_scene.instantiate()
-	add_child(animation_scene_obj)
-	pass # Replace with function body.
+	if not mobile_lite:
+		animation_scene = load("res://animations/animations.tscn")
+		animation_scene_obj = animation_scene.instantiate()
+		add_child(animation_scene_obj)
 
-
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta):
-	pass
+func _notification(what:int) -> void:
+	if not mobile_lite: return
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED:
+		phone.reset_clock()
+		if since_flush>0: save_profile()
+	elif what==NOTIFICATION_APPLICATION_RESUMED or what==NOTIFICATION_APPLICATION_FOCUS_IN:
+		phone.reset_clock()
 
 func get_difficulty_config() -> Dictionary:
 	if selected_difficulty in DIFFICULTY_CONFIG:
@@ -303,6 +303,10 @@ func load_saved_game() -> bool:
 	run_rank = clampi(int(pending_save.get("rank", 0)), 0, 2)
 	settled = false
 	pack = pending_save.get("pack",[-1,-1,-1]).duplicate()
+	if pack.size()>5: pack.resize(5)
+	while pack.size()<3: pack.append(-1)
+	for idx in range(pack.size()):
+		if pack[idx] is not int or pack[idx]<-1 or pack[idx]>=GOODS.size() or pack[idx]==4: pack[idx]=-1
 	talents = pending_save.get("talents",[0,0,run_rank if job==2 else 0]).duplicate()
 	while talents.size()<5:
 		talents.append(0)
@@ -519,13 +523,47 @@ func expand_price() -> int:
 
 var settled := false
 var earned := 0
+# Numeric IDs are stable for pre-41 saves. Slot 4 unlocks space and is never carried.
 const GOODS = [
-	["蜜桃果汁","恢复 5 生命，满血不消耗",6],
-	["星光护盾","获得 4 秒伤害保护",10],
-	["疾风糖","移速提高 180，持续 6 秒",7],
-	["冰晶钟","冻结全场敌人和敌方弹幕 3 秒",14],
-	["旅行背包","本局新增一个快捷格，最多五格",22],
-	["武士-零","子弹时间能量 +20%，满条不消耗",12]]
+	["蜜桃果汁","恢复 5 点生命",6],
+	["星光护盾","免受伤害 4 秒",10],
+	["疾风糖","移速 +180，持续 6 秒",7],
+	["冰晶钟","冻结敌人和敌弹 3 秒",14],
+	["旅行背包","增加 1 个快捷格",22],
+	["流沙瓶","子弹时间能量 +20%",12],
+	["回风符","立即重置闪避冷却",8],
+	["净空雷","清除半径 520 内的敌弹",9],
+	["聚星露","职业技能冷却减 5 秒",13]]
+const BELL:=11
+const SPIKE:=12
+const LINK:=13
+const SPECIAL_IDS:=[4,5,6,8,9,10]
+func good_title(n:int) -> String:
+	return "剑意露" if n==8 and job==XIAN else GOODS[n][0]
+func good_effect(n:int) -> String:
+	return "回复 35 点剑意" if n==8 and job==XIAN else GOODS[n][1]
+
+# Both the actual weapon and the shop preview use these functions.
+func arm_interval(kind:String,count:int) -> float:
+	match job:
+		0: return maxf(0.26,0.79*pow(0.93,relic("wind"))*(1.0-0.08*count))
+		1: return 0.52
+		2: return maxf(0.04,float(get_weapon_config(kind).shoot_interval)*0.71*(1.0-0.05*int(talents[2])-0.06*count))
+		3: return 0.84
+		4: return 0.66
+	return 0.62*(1.0-0.05*count)
+
+func arm_reach(count:int) -> float:
+	match job:
+		1: return 290.0+28*relic("moon")+18*int(talents[2])+32*count
+		3: return 140.0+10*int(talents[2])+12*count+24*relic("orbit")
+		4: return 285.0+18*int(talents[2])+26*count
+	return 0.0
+
+func burst_radius(count:int) -> float:
+	var fire:=deck.has(0) and deck.has(1)
+	return (240.0 if fire else 155.0)+(65 if tarot.has(18) and tarot.has(19) else 0)+(80 if job==1 else 0)+40*relic("drift")+45*count
+
 func points() -> int:
 	return int(ranks.get_value("progress","points",0))
 
@@ -567,7 +605,7 @@ const PATH_NAMES=["熔金矿脉","疾风草原","霜弓峡谷","月光林地"]
 const STORY_END:=20
 var endless:=false
 func mode_label() -> String:
-	return "无限模式" if endless else "天外来客"
+	return "无限模式" if endless else "断剑归舟" if job==XIAN else "天外来客"
 
 func finale(wave:int) -> bool:
 	return not endless and wave>=STORY_END and wave%5==0
@@ -744,12 +782,14 @@ func record_play(dt:float) -> void:
 		var whole:=floori(time_acc)
 		record_stat("seconds",whole)
 		time_acc-=whole
-	if since_flush>=10:
+	# Mobile flushes at pause, background, settlement, and exit, outside combat.
+	if not mobile_lite and since_flush>=10:
 		save_profile()
 func save_profile() -> bool:
 	if testing(): return true
+	if ranks.save(PROFILE)!=OK: return false
 	since_flush=0
-	return ranks.save(PROFILE)==OK
+	return true
 func equipped_tarot() -> Array:
 	var ids:Array=[]
 	for id in ranks.get_value("achievements","equipped",[]):
@@ -817,12 +857,12 @@ func end_test() -> void:
 	debug_zone=-1
 	reset_run()
 
-const CHAPTERS=["天外来客","护送车队","追击护航舰","最后一辆车"]
+const CHAPTERS=["天外来客","护送车队","引开护航舰","最后一辆车"]
 const DISPATCHES=[
-	"舰队越过界河。\n守住桥头，让第一批伤员过桥。",
-	"先遣队已清空入口。\n沿新路线护送车队。",
-	"侦察队发现母舰。\n击破护航舰，打开通路。",
-	"最后一辆车还在桥上。\n拦住母舰，等车队通过。"]
+	"两岸正在清路障。\n守住桥头，护送伤员过河。",
+	"担架上了车，后门绑在车顶。\n护送车队赶到桥头。",
+	"车队已经熄灯。\n引开护航舰，掩护车队上桥。",
+	"最后一辆车陷进了弹坑。\n拖住母舰，给车夫争取时间。"]
 
 # 修为、灵石、本命根与临租凭证均随当局 relics 保存。
 const REALMS=["炼气","筑基","金丹","元婴","化神"]
@@ -857,8 +897,11 @@ const VITAL=[2,4,6,8]
 const PERFECT_HP=[6,8,10,12]
 const PERFECT_POWER=[1.30,1.35,1.40,1.45]
 const SPIRIT_GAIN=[40,50,60,70]
+const REALM_ART=["吐纳   每秒额外恢复 1 剑意","剑雨   万剑归宗追加一轮","护体   开阵保护延长 0.5 秒","返照   开阵返还 20 剑意"]
+func breakthrough_hp(idx:int,full:bool) -> int:
+	return VITAL[idx]+(PERFECT_HP[idx] if full else 0)
 func breakthrough_text(idx:int,full:bool) -> String:
-	var hp:int=VITAL[idx]+(PERFECT_HP[idx] if full else 0)
+	var hp:=breakthrough_hp(idx,full)
 	return "生命上限 +%d    基础伤害 +%d    下波剑意 +%d"%[hp,idx+1,SPIRIT_GAIN[idx]]+("    伤害倍率 ×%.2f"%PERFECT_POWER[idx] if full else "")
 func threshold(idx:int,lv:int) -> int:
 	var total:=0
@@ -1011,7 +1054,7 @@ func dao_apply(op:String,p:Player,wave:int,id:int=-1) -> bool:
 			else:
 				var flawless:=layer()==12
 				var st:=relic("cult")
-				var gain:int=VITAL[st]+(PERFECT_HP[st] if flawless else 0)
+				var gain:=breakthrough_hp(st,flawless)
 				relics.cult+=1
 				p.max_hp+=gain
 				p.now_hp=mini(p.max_hp,p.now_hp+gain)

@@ -19,10 +19,9 @@ func show_result(round_num: int, level: int, gold: int, victory:bool=false):
 	level_label.text = "等级 Lv.%d    ·    追星挑战 %d 次" % [level,Main.star_total]
 	if victory:
 		var title:Label=wave_label.get_parent().get_node("TitleLabel")
-		title.text="天外来客  ·  界桥守住了"
+		title.text="断剑归舟  ·  "+preload("res://ui/moon_story.gd").ENDINGS[2 if Main.relic("dao3")==2 else 1] if Main.job==5 else "天外来客  ·  界桥重开"
 		title.add_theme_color_override("font_color",Color("#ffda81"))
-		wave_label.text="最后一辆车过了桥。天亮了，停火令到期。"
-		level_label.text="两岸的炮口，都还朝着天。   第 %d 波  /  Lv.%d"%[round_num,level]
+		wave_label.text="第 %d 波    ·    二十七条粮船已出闸"%round_num if Main.job==5 else "第 %d 波    ·    伤员已送到东岸"%round_num
 	else:
 		wave_label.text=Main.mode_label()+"   ·   第 %d 波"%round_num
 	if Main.job==5: level_label.text=Main.realm_title()+"    ·    无瑕突破 %d 次"%Main.relic("perfect34")

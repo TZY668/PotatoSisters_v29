@@ -1,6 +1,4 @@
-extends CharacterBody2D
-
-@onready var bullet_sprite = $AnimatedSprite2D
+extends Area2D
 
 var dir = Vector2.ZERO
 var speed = 200
@@ -11,21 +9,39 @@ var bullet_scale = 0.5
 var bullet_tint = Color(1, 1, 1, 1)
 var lifetime = 2.2
 
-func _ready():
-	scale = Vector2(bullet_scale, bullet_scale)
-	bullet_sprite.hide()
-	rotation = dir.angle()
+var retiring:=false
+var kind:="pistol"
+var profile:=0
+const BODY=[Color("#ffae54"),Color("#74f2be"),Color("#ffd967"),Color("#74dfff")]
+const SPAN=[98,108,62,242]
 
-func _process(delta):
+func _ready() -> void:
+	add_to_group("combat_fx")
+	prepare()
+
+func retire() -> void:
+	if retiring: return
+	retiring=true
+	if Main.mobile_lite: get_parent().mobile_pool.put.call_deferred(self,2)
+	else: queue_free()
+
+func prepare() -> void:
+	scale = Vector2(bullet_scale, bullet_scale)
+	rotation = dir.angle()
+	profile=maxi(0,["pistol","smg","shotgun","sniper"].find(kind))
+	queue_redraw()
+
+func _physics_process(delta):
+	if retiring: return
 	lifetime -= delta
 	if lifetime <= 0:
-		queue_free()
+		retire()
 		return
 
-	velocity = dir * speed
-	move_and_slide()
+	position += dir * speed * delta
 
 func _on_area_2d_body_shape_entered(body_rid, body, body_shape_index, local_shape_index):
+	if retiring: return
 	if body.is_in_group("enemy"):
 		var source_player: Node = get_tree().get_first_node_in_group("player")
 		var crit_chance: float = 0.0
@@ -35,10 +51,10 @@ func _on_area_2d_body_shape_entered(body_rid, body, body_shape_index, local_shap
 		var final_hurt: float = hurt
 		body.enemy_hurt(final_hurt, is_critical)
 		if has_node("/root/SoundManager"):
-			SoundManager.play_sfx("hit", -7.0, randf_range(0.97, 1.03))
+			SoundManager.play_sfx("hit",-19,1.14 if is_critical else 0.94)
 		hit_count += 1
 		if hit_count >= max_hits:
-			self.queue_free()
+			retire()
 		return
 
 	if body is TileMap:
@@ -46,13 +62,32 @@ func _on_area_2d_body_shape_entered(body_rid, body, body_shape_index, local_shap
 		var tile_data = body.get_cell_tile_data(2, coords)
 		var isWall = tile_data != null and tile_data.get_custom_data("isWall")
 		if isWall:
-			self.queue_free()
+			retire()
 
 func _draw() -> void:
-	for i in range(5):
-		var size_px: int = 24 - i * 4
-		draw_rect(Rect2(-42-i*26,-size_px/2.0,size_px,size_px), Color(bullet_tint,0.68-i*0.12))
-	draw_rect(Rect2(-28,-16,52,32), Color("#20233a"))
-	draw_rect(Rect2(-22,-10,42,20),bullet_tint)
-	draw_rect(Rect2(12,-6,16,12), Color("#ffcc56"))
-	draw_rect(Rect2(-8,-6,18,6),Color.WHITE)
+	# Cached by CanvasItem. The whole tracer moves with the projectile.
+	var c:Color=BODY[profile]
+	var span:float=SPAN[profile]
+	var white:=Color("#fffae2")
+	for k in range(3):
+		var h:=6+k*5
+		draw_rect(Rect2(-span+span*k/3,-h*0.5,span/3+1,h),Color(c,0.21+0.18*k))
+	match profile:
+		0:
+			draw_rect(Rect2(-27,-12,39,24),Color("#763d30"))
+			draw_rect(Rect2(-24,-9,41,18),c)
+			draw_rect(Rect2(16,-5,8,10),white)
+			draw_rect(Rect2(-16,-7,23,6),white)
+		1:
+			draw_rect(Rect2(-65,-7,81,14),c)
+			draw_rect(Rect2(-42,-3,65,6),white)
+			draw_rect(Rect2(-91,-4,14,8),white)
+		2:
+			draw_rect(Rect2(-19,-12,30,24),Color("#e47340"))
+			draw_rect(Rect2(-12,-17,20,34),c)
+			draw_rect(Rect2(-10,-10,25,20),white)
+		3:
+			draw_rect(Rect2(-191,-2,201,4),white)
+			draw_colored_polygon(PackedVector2Array([Vector2(-51,0),Vector2(-13,-12),Vector2(24,0),Vector2(-13,12)]),white)
+			for side in [-1,1]:
+				draw_rect(Rect2(-103,side*12-2,59,4),c)

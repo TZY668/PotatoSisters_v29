@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 var spin := 0.0
+var retiring:=false
 var canMoving = false:
 	set(value):
 		canMoving=value
@@ -9,7 +10,6 @@ var speed = 1500
 var player
 
 func _ready() -> void:
-	$all_animations.hide()
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	set_collision_layer_value(5,true)
 	player=get_parent().player
@@ -20,8 +20,11 @@ func _process(delta:float) -> void:
 		spin+=delta
 		queue_redraw()
 	if canMoving and is_instance_valid(player):
-		velocity=global_position.direction_to(player.global_position)*speed
-		move_and_slide()
+		if Main.mobile_lite:
+			global_position=global_position.move_toward(player.global_position,speed*delta)
+		else:
+			velocity=global_position.direction_to(player.global_position)*speed
+			move_and_slide()
 
 func _draw() -> void:
 	if Main.job==5:

@@ -31,7 +31,7 @@ func _ready() -> void:
 	title=UI.words(root,"断剑归舟" if Main.job==5 else "天外来客",Rect2(160,432,1600,181),131,UI.HONEY,true)
 	title.add_theme_constant_override("outline_size",15)
 	title.add_theme_color_override("font_outline_color",Color("#351c43"))
-	UI.words(root,"守住桥头    /    每第三剑点灯，满三灯闪避可放出三把追剑。" if Main.job==5 else "界桥西岸     /     守住桥头，护送第一批伤员。",Rect2(225,665,1470,72),32,UI.TEXT,true)
+	UI.words(root,"追到舰尾，找出是谁在敲船。" if Main.job==5 else "守住桥头，掩护伤员过河。",Rect2(225,665,1470,72),32,UI.TEXT,true)
 	UI.words(root,"空格或点击继续",Rect2(666,944,588,56),23,UI.SOFT,true)
 func _process(dt:float) -> void:
 	elapsed+=dt

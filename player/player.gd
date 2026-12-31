@@ -64,17 +64,15 @@ var rest_weight := 0.0
 func choosePlayer(type):
 	var frames := SpriteFrames.new()
 	var id: String = "cat" if type=="player1" else "dog"
-	for i in range(5):
+	for i in range(7):
 		frames.add_frame("default",preload("res://player/critters.gd").sprite(id,i,false,Main.job))
 	frames.set_animation_speed("default",7.0)
 	playerAni.sprite_frames = frames
 	playerAni.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	playerAni.scale = Vector2(8,8)
+	playerAni.scale = Vector2.ONE*5.6
 	playerAni.pause()
 	if hands.get_parent()==null:
-		hands.texture=POSES[Main.job]
-		hands.hframes=12
-		hands.scale=Vector2(8,8)
+		hands.hframes=1
 		hands.texture_filter=TEXTURE_FILTER_NEAREST
 		hands.hide()
 		add_child(hands)
@@ -175,9 +173,13 @@ func _process(delta):
 	rest_weight = move_toward(rest_weight,1.0 if resting else 0.0,delta*5.0)
 	var lift := (0.5-0.5*cos(breath*3.0))*rest_weight
 	playerAni.flip_h = mouse_pos.x < self_pos.x
-	playerAni.scale = Vector2(8.0-0.08*lift,8.0+0.19*lift)
+	playerAni.scale = Vector2(5.6-0.055*lift,5.6+0.14*lift)
 	playerAni.position.y = -2.0*lift
-	playerAni.frame = (4 if fmod(breath,3.45)>3.32 else 0) if resting else int(breath*9.0)%4
+	var beat:=fmod(breath,3.45)
+	playerAni.frame = (4 if beat>3.32 else 6 if fmod(beat,0.92)>0.56 else 0) if resting else int(breath*9.0)%4
+	if Main.job==5 and get_parent().arts.ult>0:
+		playerAni.frame=5
+		playerAni.position.y-=14.0*(0.5+0.5*sin(breath*8.0))
 	pose(delta)
 	_update_pet_visual(delta)
 
@@ -242,7 +244,13 @@ func _on_stop_body_entered(body):
 	if body.is_in_group("enemy"):
 		take_enemy_hit(body.contact_damage)
 	if body.is_in_group('drop_item'):
-		body.queue_free()
+		if not Main.mobile_lite:
+			body.queue_free()
+		elif not body.retiring:
+			# A drop created directly on the hero can enter both sensors in one step.
+			if not body.canMoving: _on_drop_item_area_body_entered(body)
+			body.retiring=true
+			get_parent().mobile_pool.put.call_deferred(body,0)
 
 func die():
 	if is_dead:
@@ -273,6 +281,11 @@ func take_enemy_hit(damage: int = 1) -> void:
 	if dash_left>0 and not is_dead:
 		if not perfect:
 			perfect=true
+			var wave_now:int=get_parent().game_ui.now_round_num
+			if Main.stock.has(Main.BELL) and now_hp<max_hp and Main.relic("last_bell")!=wave_now:
+				Main.relics.last_bell=wave_now
+				heal(2)
+				SoundManager.play_sfx("bell",-15,1.32)
 			if Main.job==5: get_parent().arts.tide.light(true)
 			get_parent().arts.crest(global_position)
 			get_parent().arts.kick(4.0)
@@ -342,40 +355,12 @@ func start_dash(direction: Vector2) -> void:
 	SoundManager.play_sfx("charge",-15,1.6)
 
 func trail() -> void:
-	var after := Sprite2D.new()
-	after.texture = playerAni.sprite_frames.get_frame_texture("default",playerAni.frame)
-	after.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	after.flip_h = playerAni.flip_h
-	after.modulate = Color(get_parent().arts.PALETTE[Main.job],0.55)
-	var best:=Main.stat("trial22_"+str(Main.spirit_id()))
-	if best>=5:
-		after.modulate=Color(Color(Main.STINT[Main.spirit_id()]),0.52)
-		if best>=10:
-			for i in range(3 if best>=20 else 1):
-				var spark:=ColorRect.new()
-				spark.mouse_filter=Control.MOUSE_FILTER_IGNORE
-				spark.size=Vector2.ONE*2.2
-				spark.position=Vector2(randf_range(-13,13),randf_range(-12,12))
-				spark.rotation=PI/4
-				after.add_child(spark)
-	after.z_index = 18
-	get_parent().add_child(after)
-	after.global_transform = playerAni.global_transform
-	var fade := after.create_tween()
-	fade.tween_property(after,"modulate:a",0.0,0.2)
-	fade.tween_callback(after.queue_free)
+	get_parent().arts.echo.sample(playerAni)
 
 func burst() -> void:
 	var fire: bool = Main.deck.has(0) and Main.deck.has(1)
-	var radius := (240.0 if fire else 155.0) + (65.0 if Main.tarot.has(18) and Main.tarot.has(19) else 0.0)
-	if Main.job==1:
-		radius+=80.0
-	radius+=40*Main.relic("drift")
-	var effect := preload("res://player/pulse.gd").new()
-	effect.radius = radius
-	effect.hot = fire
-	get_parent().add_child(effect)
-	effect.global_position = global_position
+	var radius:=Main.burst_radius(int(Main.stock.get(Main.SPIKE,0)))
+	get_parent().arts.echo.land(global_position,radius,fire,perfect)
 	for orb in get_tree().get_nodes_in_group("hostile_shots"):
 		if global_position.distance_to(orb.global_position)<=radius:
 			orb.queue_free()
@@ -390,6 +375,10 @@ func count_kill() -> void:
 	if Main.job==5: get_parent().arts.charge(6.0)
 	get_parent().expedition.charge(7+2*Main.relic("coil")+(2 if Main.tarot.has(17) and Main.tarot.has(21) else 0))
 	combo += 1
+	if combo%5==0 and Main.stock.has(Main.LINK):
+		if Main.job==Main.XIAN: get_parent().arts.charge(10.0)
+		else: Main.energy=minf(100.0,Main.energy+8.0)
+		get_parent().arts.crest(global_position)
 	combo_best = maxi(combo_best,combo)
 	combo_time = 2.6+0.5*Main.relic("tempo")
 	if combo%3==0 and dash_cooldown>0 and resets_used<reset_limit():
@@ -409,8 +398,11 @@ func cast_arc(direction: Vector2) -> void:
 	if Main.job==4: dash_cooldown=0.0
 	if Main.job in [1,4]: radius=Main.skill_stat(Main.skill_level())
 	aim=axis
-	cast_job=3 if Main.job==4 else 1 if Main.job==5 else Main.job
-	hands.texture=POSES[cast_job]
+	cast_job=3 if Main.job in [4,5] else Main.job
+	var keys:=["bow","sword","pistol","staff","volt","jade"]
+	if Main.job==2 and now_weapons.get_child_count()>0: keys[2]=now_weapons.get_child(0).weapon_type
+	hands.texture=preload("res://ui/ink.gd").texture(keys[Main.job],Color(get_parent().arts.PALETTE[Main.job]))
+	hands.scale=Vector2.ONE*minf(157.0/hands.texture.get_width(),139.0/hands.texture.get_height())
 	motion=0.51
 	pose(0)
 	arc_cd=arc_period()
@@ -431,7 +423,12 @@ func cast_arc(direction: Vector2) -> void:
 
 func resolve_arc(arc:Node2D,axis:Vector2) -> void:
 	if is_dead or not is_instance_valid(arc): return
-	SoundManager.play_sfx("hit",-6,0.76)
+	match Main.job:
+		0: SoundManager.play_sfx("string",-10,0.68)
+		1: SoundManager.play_sfx("slice",-10,0.74)
+		2: SoundManager.play_sfx("shotgun",-10,0.80)
+		3: SoundManager.play_sfx("eclipse",-11,0.94)
+		4: SoundManager.play_sfx("surge",-10,0.91)
 	if Main.job==5:
 		get_parent().arts.sword_impact(arc.global_position,axis)
 	for kind in ["hostile_shots","enemy"]:
@@ -468,15 +465,17 @@ func pose(delta:float) -> void:
 	var tilt:float=[0.5,0.25,0.05,0.0,-0.34,-0.12,0.0,-0.34,-0.12,0.0,-0.26,0.0][i]
 	var offset:float=[0.0,spin,tilt,-1.35+1.5*sin(i*0.26)][cast_job]
 	playerAni.flip_h=(face<0) != (cast_job==1 and i in [6,7,8])
-	playerAni.frame=4 if i==2 else (3 if i in [4,5,7] else 0)
+	playerAni.frame=4 if i==2 else 5 if i in [4,5,6,7,8] else 0
 	var rise:float=RISE[cast_job][i]
-	playerAni.scale=Vector2(8+rise*0.17,8-rise*0.23)
+	playerAni.scale=Vector2(5.6+rise*0.12,5.6-rise*0.16)
 	playerAni.position=Vector2(SHIFT[cast_job][i]*face,rise)*8
 	playerAni.rotation=face*SHIFT[cast_job][i]*0.055
-	hands.frame=i
-	hands.position=playerAni.position+Vector2(0,32)
+	if Main.job==4: offset=-0.65+sin(i*0.58)*0.6
+	if Main.job==5: offset=-1.64+1.7*smoothstep(2,8,i)
 	hands.rotation=aim.angle()+offset*face
+	var out:=Vector2.from_angle(hands.rotation)
+	hands.position=playerAni.position+Vector2(0,43)+out*(101+18*sin(i*PI/11))
 	hands.flip_v=face<0
-	hands.z_index=-1 if cast_job==1 and i in [7,8] else 2
+	hands.z_index=-1 if out.y< -0.48 else 2
 	hands.show()
 	motion=maxf(0,motion-delta)

@@ -13,11 +13,31 @@ var preview_side:=0
 var preview_job:=0
 var act:=0
 var route:=0
-const FINALE=[[2,"破晓时，母舰沉入河湾。","两岸撤去路障，界桥恢复通行。"]]
-var DIALOGUE=[[2,"界桥两岸对峙了一夜。第三声钟响，","一支舰队越过界河，向两座城开火。"],[2,"两岸暂时停火，开放界桥。","守住桥头，掩护伤员的车队撤离。"]]
+const FINALE=[
+	[2,"母舰坠进河湾。车夫解开了车顶的绳子。","他把后门垫在轮下，马车爬出了弹坑。"],
+	[2,"清早，卖菜的推着车问：「过桥多少钱？」","哨兵往旁边一站。「还没谈拢，您先过。」"]]
+const LANES=["矿道","草坡","雪谷","林道"]
+const DECOYS=[
+	"你把信号灯系上箭杆，朝空河滩射去。",
+	"你用剑鞘挑起两盏灯，沿河滩往反方向跑。",
+	"你朝下游的空地打出一串曳光弹。",
+	"你让一串星火贴着河面往下游飘。",
+	"你接通旧电线，点亮了空码头那排灯。"]
+var DIALOGUE:Array=[]
+func introduction() -> Array:
+	var initial:="你刚拔掉西边的木桩，东门就开了。" if side()==0 else "你推开东门。对岸正用炮车拖开路障。"
+	return [
+		[2,"两岸为过桥费吵了九天。桥也封了九天。","今晚换岗，两边照例各敲了一下钟。"],
+		[2,"第三声，是天上那艘船打出来的。","炮弹擦过铜钟，砸穿了西岸医馆的屋顶。"],
+		[2,"东岸的郎中隔河喊：「伤员往这边送！」",initial]]
 func passage() -> Array:
-	var place:String=["矿井","草原","雪谷","密林"][route]
-	return [[2,place+["","入口已清空。","上空发现母舰。","的援军已经抵达。"][act],["","跟随灯号，护送车队通过。","击破护航舰，打开通路。","最后一辆车正在过桥。"][act]]]
+	var place:String=LANES[clampi(route,0,3)]
+	match act:
+		1: return [[2,"担架比车厢长半尺，后门怎么也关不上。","车夫卸下门，捆在车顶，跟着车队走"+place+"。"]]
+		2:
+			var job_id:=clampi(preview_job if reviewing else Main.job,0,4)
+			return [[2,"护航舰追着车灯扫射。车队在"+place+"熄了灯。",DECOYS[job_id]]]
+		_: return [[2,"护航舰追着亮光走了。车队趁机上桥。","最后一辆车陷进了弹坑。母舰正往回飞。"]]
 const Tale=preload("res://ui/moon_story.gd")
 const Ferry=preload("res://ui/ferry.gd")
 var ferry:Control
@@ -62,7 +82,7 @@ func _ready() -> void:
 			destiny=history[3]
 		elif destiny<=0: destiny=int(Main.ranks.get_value("xian","ending",1))
 		DIALOGUE=Tale.scene(act,route,ending,destiny,first,second)
-		chapter.text="仙传    /    断剑归舟    ·    "+(("接渡" if destiny==2 else "登舰") if ending else Tale.CHAPTERS[act])
+		chapter.text="仙传    /    断剑归舟    ·    "+(Tale.ENDINGS[2 if destiny==2 else 1] if ending else Tale.CHAPTERS[act])
 		ferry=Ferry.new()
 		add_child(ferry)
 		add_child(chapter)
@@ -70,11 +90,13 @@ func _ready() -> void:
 		for i in range(2):
 			var row:=Label.new()
 			put(row,Vector2(130,752+86*i),47,Color("#fff3d6" if i==0 else "#d3edea"))
+			row.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
 			lines.append(row)
 		show_page()
 		return
-	elif act>0: DIALOGUE=passage()
 	elif ending: DIALOGUE=FINALE
+	elif act>0: DIALOGUE=passage()
+	else: DIALOGUE=introduction()
 	layer=130
 	process_mode=Node.PROCESS_MODE_WHEN_PAUSED
 	landscape=preload("res://ui/west.gd").new()
@@ -96,8 +118,8 @@ func _ready() -> void:
 	move_child(frame,1)
 	frame.scale=Vector2(2,2)
 	frame.draw.connect(paint_frame)
-	avatar.position=Vector2(1436,674)
-	avatar.scale=Vector2(12,12)
+	avatar.scale=Vector2.ONE*7.25
+	avatar.position=Vector2(1450,677)
 	for i in range(2):
 		var town:=Label.new()
 		town.visible=true
@@ -107,6 +129,7 @@ func _ready() -> void:
 		town.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var row:=Label.new()
 		put(row,Vector2(202,731+90*i),52,Color("#fff7e1"))
+		row.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
 		lines.append(row)
 	put(speaker,Vector2(216,667),34,Color("#101730"))
 	put(prompt,Vector2(203,934),31,Color("#d0d9ff"))
@@ -115,6 +138,12 @@ func _ready() -> void:
 	if ending: chapter.text="第一章 · 天外来客    /    尾声 · 界桥重开"
 	put(chapter,Vector2(66,34),34,Color("#ffefc4"))
 	put(counter,Vector2(1182,666),31,Color("#e5e8ff"))
+	if Main.mobile_lite:
+		var skip:=Label.new()
+		put(skip,Vector2(1668,42),31,Color("#fff6da"))
+		skip.text="跳过  →"
+		skip.add_theme_constant_override("outline_size",9)
+		skip.add_theme_color_override("font_outline_color",Color("#091422"))
 	for tag in [chapter,counter]:
 		tag.add_theme_constant_override("outline_size",7)
 		tag.add_theme_color_override("font_outline_color",Color("#111429"))
@@ -177,6 +206,8 @@ func show_page() -> void:
 	for f in [0,4]:
 		if who==3:
 			textures.append(preload("res://player/critters.gd").sprite("cat" if side()==0 else "dog",f,false,5))
+		elif who==2 and (act>0 or last):
+			textures.append(preload("res://player/critters.gd").sprite("cat" if side()==0 else "dog",f,false,preview_job if reviewing else Main.job))
 		elif who==2:
 			if not signals_cache.has(f): signals_cache[f]=landscape.signal_icon(f==4)
 			textures.append(signals_cache[f])
@@ -192,12 +223,15 @@ func show_page() -> void:
 	lines[1].modulate=Color(COLORS[who])
 	for i in range(2):
 		lines[i].text=DIALOGUE[page][i+1]
+	if Main.mobile_lite:
+		prompt.text="轻触继续    ·    右上角跳过" if not last else "轻触返回营地" if reviewing else "轻触查看结算" if ending else "轻触出发"
+	if page>0:
+		prompt.text=("‹  上一页      /      " if Main.mobile_lite else "←  上一页      /      ")+prompt.text
 	if act>0 and not reviewing: prompt.text="点击继续    ·    稍后自动出发"
 	for row in lines:
 		full+=row.text.length()
 	reveal()
-	if not ending and act==0 and page in [0,2,4]:
-		SoundManager.toll(int(page/2))
+	if not ending and act==0 and page==0: SoundManager.toll(0)
 
 func _exit_tree() -> void:
 	SoundManager.mix_story(false,-10.5 if reviewing else -16.5)
@@ -206,7 +240,8 @@ func reveal() -> void:
 	var left:=count
 	for row in lines:
 		var n:=row.text.length()
-		row.visible_characters=clampi(left,0,n)
+		var shown:=clampi(left,0,n)
+		if row.visible_characters!=shown: row.visible_characters=shown
 		left-=n
 	if not xian: prompt.visible=count>=full
 
@@ -214,7 +249,7 @@ func _process(delta:float) -> void:
 	if done: return
 	clock+=delta
 	elapsed+=delta
-	if act>0 and not reviewing and elapsed>=(5.6 if xian else 3.2):
+	if act>0 and not reviewing and elapsed>=maxf(5.6 if xian else 4.3,full*0.108):
 		advance(true)
 		return
 	if xian:
@@ -223,7 +258,10 @@ func _process(delta:float) -> void:
 			count=now
 			reveal()
 		return
-	avatar.position.y=665+roundf(sin(clock*3)*3)
+	if not ending and act==0 and page==0:
+		if elapsed>=0.36 and elapsed-delta<0.36: SoundManager.toll(1)
+		if elapsed>=0.97 and elapsed-delta<0.97: SoundManager.toll(2)
+	avatar.position.y=677+roundf(sin(clock*3)*3)
 	var face:Texture2D=textures[1 if fmod(clock,2.85)>2.70 else 0]
 	if avatar.texture!=face: avatar.texture=face
 	var next:=mini(full,floori(elapsed*39))
@@ -250,24 +288,23 @@ func previous() -> void:
 		page-=1
 		show_page()
 func _input(event:InputEvent) -> void:
-	if xian and event is InputEventMouseButton and event.device==InputEvent.DEVICE_ID_EMULATION:
+	if event is InputEventMouseButton and event.device==InputEvent.DEVICE_ID_EMULATION:
 		get_viewport().set_input_as_handled()
 		return
-	if xian and event is InputEventScreenTouch:
+	if event is InputEventScreenTouch:
 		get_viewport().set_input_as_handled()
 		if event.pressed: press_scene(event.position)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		get_viewport().set_input_as_handled()
-		if xian and event.keycode==KEY_LEFT: previous()
-		elif event.keycode in [KEY_SPACE,KEY_ENTER,KEY_ESCAPE] or (xian and event.keycode==KEY_RIGHT):
+		if event.keycode==KEY_LEFT: previous()
+		elif event.keycode in [KEY_SPACE,KEY_ENTER,KEY_ESCAPE] or event.keycode==KEY_RIGHT:
 			advance(event.keycode==KEY_ESCAPE)
 	elif event is InputEventMouseButton and event.pressed:
 		get_viewport().set_input_as_handled()
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			if xian: press_scene(event.position)
-			else: advance()
+			press_scene(event.position)
 func press_scene(p:Vector2) -> void:
-	if p.x>=1590 and p.y<145: advance(true)
-	elif page>0 and p.y>952 and p.x<640: previous()
+	if (xian or Main.mobile_lite) and p.x>=1590 and p.y<145: advance(true)
+	elif page>0 and ((xian and Rect2(68,953,550,127).has_point(p)) or (not xian and Main.mobile_lite and Rect2(174,908,245,120).has_point(p))): previous()
 	else: advance()

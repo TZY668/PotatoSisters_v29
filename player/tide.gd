@@ -1,4 +1,5 @@
 extends Node2D
+const Vis=preload("res://ui/visions.gd")
 # A shared reservoir, even when six swords launch on the same frame.
 const Ink=preload("res://ui/ink.gd")
 const JADE=Color("#76f4dc")
@@ -29,6 +30,7 @@ var interrupt:=false
 var demo:=false
 var sample:=0
 func _ready() -> void:
+	lamp=Ink.texture("ferry_lamp")
 	if demo:
 		set_process(false)
 		texture_filter=TEXTURE_FILTER_NEAREST
@@ -40,7 +42,7 @@ func _ready() -> void:
 	lamp=Ink.texture("ferry_lamp")
 	sword=Ink.texture("jade",GOLD)
 	strip=Label.new()
-	strip.position=Vector2(596,244)
+	strip.position=Vector2(596,256)
 	strip.size=Vector2(728,41)
 	strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	strip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -79,14 +81,13 @@ func update_status() -> void:
 	var n:=Main.relic("lanterns")
 	if stamp==n: return
 	stamp=n
-	var lamps:="◆".repeat(n)+"◇".repeat(3-n)
 	var guide:="第三剑点灯  ·  完美闪避直接点满" if arts.wave<3 else "剑灯  %d / 3"%n
 	if n==3:
 		guide="闪避回澜    "+("职业断潮    " if Main.mobile_lite else "右键断潮    " if Main.active_ready() else "")+("开阵同舟" if Main.mobile_lite else "E 同舟")
 		if not Main.active_ready(): guide="闪避回澜    /    "+("开阵同舟" if Main.mobile_lite else "E 同舟")
 	if arts.wave%5==0 and Main.relic("severed")!=arts.wave:
 		guide="强化招式命中首领可断索" if n!=3 else "满灯断索    /    "+("闪避   职业   剑阵" if Main.active_ready() else "闪避   剑阵")
-	strip.text=lamps+"     "+guide
+	strip.text=guide
 	strip.add_theme_color_override("font_color",GOLD if n==3 else JADE)
 func light(perfect:bool=false) -> void:
 	if not active or (not perfect and internal>0): return
@@ -187,6 +188,12 @@ func _process(dt:float) -> void:
 	if duet and arts.ult<=0 and phase<=0: duet=false
 	if busy or stamp>0 and (not Main.mobile_lite or int(time*24)!=int(old_time*24)): queue_redraw()
 func _draw() -> void:
+	if demo and sample==3:
+		if time<1.26: crossing(Vector2.ZERO,smoothstep(0.61,1.26,time))
+		else:
+			phase=0.58-(time-1.26)
+			if phase>0: paired_cut(Vector2.ZERO)
+		return
 	if demo:
 		if sample==0:
 			for i in range(3):
@@ -238,8 +245,24 @@ func _draw() -> void:
 		crossing(center,closing)
 	if phase>0: paired_cut(arts.strike_center)
 func crossing(center:Vector2,closing:float) -> void:
+	if demo and sample!=3: Vis.sword_sky(self,center,time,0.91,true,Main.mobile_lite and Main.phone.detail==0)
 	for sign37 in [-1,1]:
-		var pt:=center+Vector2(sign37*(600-480*closing),-420+300*closing)
+		var c:=PINK if sign37<0 else JADE
+		var pt:=center+Vector2(sign37*(410-290*closing),-392+272*closing)
+		var v:=Vector2(-sign37,1).normalized()
+		var aim:=pt+v*173
+		var trail:=PackedVector2Array()
+		var n:=10 if Main.mobile_lite else 18
+		for i in range(n+1):
+			var r:=float(i)/n
+			trail.append(pt-v*(127+240*r)+v.orthogonal()*sin(r*5+closing*8)*(34+73*r))
+		draw_polyline(trail,Color(c,0.20),23)
+		draw_polyline(trail,Color(c,0.86),5)
+		draw_arc(aim,52+41*(1-closing),PI*closing,PI*closing+5.4,26,Color(c,0.84),4)
+		for j in [1,-1]:
+			draw_set_transform(pt+v.orthogonal()*107*j,v.angle())
+			draw_texture_rect(sword,Rect2(-114,-24,144,48),false,Color(1,1,1,0.84))
+		draw_set_transform(Vector2.ZERO)
 		draw_set_transform(pt,Vector2(-sign37,1).angle())
 		draw_texture_rect(Ink.texture("great",PINK if sign37<0 else JADE),Rect2(-240,-92,435,184),false,Color(1,1,1,0.78))
 	draw_set_transform(Vector2.ZERO)
@@ -258,6 +281,7 @@ func path(b:Array) -> void:
 	for j in range(11):
 		var u:=clampf((t-(10-j)*0.019)/0.26,0,1)
 		points.append(position_on_path(a,h,z,u))
+	if t>0.24: Vis.impact(self,5,z,(t-0.24)/(SPAN-0.24),193,1.0,(z-h).angle())
 	if points[0]!=points[10]:
 		draw_polyline(points,Color(col,alpha*0.26),20)
 		draw_polyline(points,Color(col,alpha),6)
@@ -267,11 +291,28 @@ func path(b:Array) -> void:
 	draw_set_transform(Vector2.ZERO)
 func paired_cut(p:Vector2) -> void:
 	var t:=1-phase/0.58
+	if demo and sample!=3: Vis.crash(self,p,t,true,Main.mobile_lite and Main.phone.detail==0)
 	var alpha:=1.0-t
+	var ring:=105+471*(1-pow(1-t,3))
+	for i in range(3):
+		var a:=TAU*i/3+1.3*t
+		var end:=p+Vector2.from_angle(a)*ring
+		draw_arc(p,ring,a-1.87,a,19,Color(GOLD,0.85*alpha),6)
+		draw_texture_rect(lamp,Rect2(end-Vector2(35,39),Vector2(70,78)),false,Color(1,1,1,alpha))
+	if t<0.60:
+		for i in range(8):
+			var d:=Vector2.from_angle(i*PI/4)
+			var root:=p+d*64
+			var h:=d.orthogonal()*(16+10*(i%2))
+			var tip:=p+d*(200+260*(i%2))*(1-t)
+			draw_colored_polygon(PackedVector2Array([root-h,tip,root+h]),Color(GOLD if i%2 else Color.WHITE,0.76*(1-t/0.60)))
 	for j in [-1,1]:
 		var c:=PINK if j<0 else JADE
 		var d:=Vector2(j,1).normalized()
 		var v:=d*(120+780*(1-pow(1-t,4)))
+		var edge:=d.orthogonal()*37*(1.0-t)
+		var apex:=p+d*81
+		draw_colored_polygon(PackedVector2Array([p-v,apex+edge,p+v,apex-edge]),Color(c,0.38*alpha))
 		draw_line(p-v,p+v,Color(c,alpha*0.22),54)
 		draw_line(p-v,p+v,Color(c,alpha),10)
 		draw_line(p-v,p+v,Color(Color.WHITE,alpha),4)

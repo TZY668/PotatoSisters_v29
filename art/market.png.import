@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://civths27h7kp8"
-path="res://.godot/imported/panel4.png-aaa869ffc602aa39669c30dac26dd112.ctex"
+uid="uid://bfmxojsgjpgbk"
+path="res://.godot/imported/market.png-c96364f78d4aee15cce8aef0533e9747.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/panels/panel4.png"
-dest_files=["res://.godot/imported/panel4.png-aaa869ffc602aa39669c30dac26dd112.ctex"]
+source_file="res://art/market.png"
+dest_files=["res://.godot/imported/market.png-c96364f78d4aee15cce8aef0533e9747.ctex"]
 
 [params]
 

@@ -6,7 +6,7 @@ var shade:=ColorRect.new()
 var status:Label
 var info:Label
 var flag:Label
-var prompt:=LineEdit.new()
+var prompt:LineEdit
 var paused_before:=false
 var previous:Control
 var god:Button
@@ -27,8 +27,14 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.color=Color("#090e21dc")
 	shade.hide()
+	sync_flag()
+	if not Main.mobile_lite: build_console()
+
+func build_console() -> void:
+	if is_instance_valid(prompt): return
+	prompt=LineEdit.new()
 	advanced=UI.panel(shade,Rect2(316,377,1288,326),Color("#11132af8"),Color("#69dfce"))
-	UI.words(advanced,"◆  V37 控制台       /       Enter 执行     ↑ ↓ 历史     ~ 关闭",Rect2(38,19,1200,48),24,UI.SEA)
+	UI.words(advanced,"◆  V41 控制台       /       Enter 执行     ↑ ↓ 历史     ~ 关闭",Rect2(38,19,1200,48),24,UI.SEA)
 	output=UI.words(advanced,"",Rect2(38,71,1200,148),23,UI.TEXT)
 	advanced.add_child(prompt)
 	prompt.position=Vector2(38,226)
@@ -39,7 +45,7 @@ func _ready() -> void:
 	prompt.text_submitted.connect(execute)
 	panel=UI.panel(shade,Rect2(316,72,1288,936),Color("#191a35"),UI.SEA)
 	panel.hide()
-	UI.words(panel,"◆  V37 开发者选项",Rect2(50,22,650,70),42,UI.HONEY)
+	UI.words(panel,"◆  V41 开发者选项",Rect2(50,22,650,70),42,UI.HONEY)
 	button(panel,"关闭   ~ / Esc",982,28,252,close_panel)
 	status=UI.words(panel,"",Rect2(54,96,1184,44),23,UI.SEA)
 	info=UI.words(panel,"",Rect2(54,143,1190,46),24,UI.TEXT)
@@ -148,6 +154,7 @@ func _input(e:InputEvent) -> void:
 		if e.echo: return
 		if shade.visible: close_panel()
 		elif not arena.is_game_over and not arena.travelling and not arena.get_node("scene_update").visible and (not get_tree().paused or (arena.pause_layer.visible and arena.pause_panel.visible and not arena.pause_previous_state)):
+			build_console()
 			paused_before=get_tree().paused
 			previous=get_viewport().gui_get_focus_owner()
 			get_tree().paused=true

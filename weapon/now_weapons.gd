@@ -16,20 +16,25 @@ func _process(delta:float) -> void:
 		orbit=fposmod(orbit+delta*0.72,TAU)
 		refresh_weapons()
 
+var cached_frame:=-1
+var cached_revision:=-1
+var candidates:Array=[]
+func targets() -> Array:
+	var frame:=Engine.get_process_frames()
+	var ver:int=player.get_parent().now_enemies.revision
+	if cached_frame!=frame or cached_revision!=ver:
+		cached_frame=frame
+		cached_revision=ver
+		candidates=get_tree().get_nodes_in_group("enemy")
+	return candidates
+
 func refresh_weapons():
-	var weapons = get_children()
-	var count = weapons.size()
-
-	if count == 0:
-		return
-
-	var unit = TAU / count
-
+	var count:=get_child_count()
+	if count==0: return
+	var unit:=TAU/count
+	weapon_radius=164.0+6.0*count
 	for i in range(count):
-		var weapon = weapons[i]
-		var weapon_rad = orbit + unit * i
-		weapon_radius = 164.0 + 6.0*count
-		weapon.position = Vector2(weapon_radius, 0).rotated(weapon_rad)
+		get_child(i).position=Vector2.from_angle(orbit+unit*i)*weapon_radius
 
 func get_owned_weapon_types() -> Array:
 	if player == null:

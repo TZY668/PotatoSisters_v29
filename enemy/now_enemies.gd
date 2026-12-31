@@ -24,37 +24,79 @@ func _ready():
 	pass # Replace with function body.
 
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-# Mobile crowds use a local separation force. Physics still handles walls,
-# contact with the player, attack areas and all projectiles.
+# Freeze one snapshot per steering update. Same pair force in both directions.
+# Split the queries over consecutive frames without changing movement, walls or hit tests.
+const NEIGHBORS:=[Vector2i(-1,-1),Vector2i(0,-1),Vector2i(1,-1),Vector2i(-1,0),Vector2i.ZERO,Vector2i(1,0),Vector2i(-1,1),Vector2i(0,1),Vector2i(1,1)]
+var units:Array[CharacterBody2D]=[]
+var points:=PackedVector2Array()
+var forces:=PackedVector2Array()
+var sizes:=PackedFloat32Array()
+var links:=PackedInt32Array()
+var heads:Dictionary={}
+var parts:=1
+var part:=0
 var steering_wait:=0.0
+var spots:=PackedVector2Array()
+var rng:=RandomNumberGenerator.new()
+var revision:=0
+
+func refresh_spots() -> void:
+	spots.clear()
+	for coord in tilemap.get_used_cells(0):
+		spots.append(tilemap.to_global(tilemap.map_to_local(coord)))
+
+func snapshot(delta:float) -> void:
+	units.clear()
+	heads.clear()
+	for i in range(get_child_count()):
+		var body:=get_child(i) as CharacterBody2D
+		if body!=null and not body.is_queued_for_deletion(): units.append(body)
+	var count:=units.size()
+	parts=1 if count<12 else clampi(ceili(0.046/maxf(delta,0.001)),1,3)
+	points.resize(count)
+	forces.resize(count)
+	forces.fill(Vector2.ZERO)
+	sizes.resize(count)
+	links.resize(count)
+	for i in range(count):
+		var u:=units[i]
+		points[i]=u.position
+		sizes[i]=89.0*u.scale.x
+		var cell:=Vector2i((points[i]/216.0).floor())
+		links[i]=heads.get(cell,-1)
+		heads[cell]=i
+
 func _process(delta:float) -> void:
 	if not Main.mobile_lite: return
 	steering_wait-=delta
-	if steering_wait>0: return
-	steering_wait=0.046
-	var cells:Dictionary={}
-	for unit in get_children():
-		if not unit is CharacterBody2D or unit.is_queued_for_deletion(): continue
-		unit.crowd_push=Vector2.ZERO
-		var here:Vector2=unit.position
+	if part==0:
+		if steering_wait>0: return
+		steering_wait=0.046
+		snapshot(delta)
+	for i in range(part,units.size(),parts):
+		var here:=points[i]
 		var cell:=Vector2i((here/216.0).floor())
-		for y in range(cell.y-1,cell.y+2):
-			for x in range(cell.x-1,cell.x+2):
-				var k:=Vector2i(x,y)
-				if not cells.has(k): continue
-				for other in cells[k]:
-					var gap:Vector2=here-other.position
-					var r:float=89.0*(unit.scale.x+other.scale.x)
-					if gap.length_squared()>=r*r: continue
+		var force:=forces[i]
+		for offset in NEIGHBORS:
+			var j:int=heads.get(cell+offset,-1)
+			while j>i:
+				var gap:=points[j]-here
+				var radius:=sizes[i]+sizes[j]
+				if gap.length_squared()<radius*radius:
 					var dist:=gap.length()
 					var dir:=gap/dist if dist>0.001 else Vector2.RIGHT
-					var push:=dir*((r-dist)*8.5)
-					unit.crowd_push+=push
-					other.crowd_push-=push
-		if not cells.has(cell): cells[cell]=[]
-		cells[cell].append(unit)
-
+					var push:=dir*((radius-dist)*8.5)
+					force-=push
+					forces[j]+=push
+				j=links[j]
+		forces[i]=force
+	part+=1
+	if part<parts: return
+	part=0
+	for i in range(units.size()):
+		var unit:=units[i]
+		if is_instance_valid(unit) and not unit.is_queued_for_deletion():
+			unit.set("crowd_push",forces[i])
 
 func start_round(round_num: int, is_boss_round: bool = false):
 	current_round = max(round_num, 1)
@@ -81,30 +123,25 @@ func start_round(round_num: int, is_boss_round: bool = false):
 		if hunt_wave:
 			champion = spawn_enemy()
 			champion.crown()
-			var cells = tilemap.get_used_cells(0)
 			var nearest := INF
-			for cell in cells:
-				var point: Vector2 = tilemap.to_global(tilemap.map_to_local(cell))
+			for point in spots:
 				var diff := absf(point.distance_to(player.global_position)-530)
 				if diff<nearest:
 					nearest = diff
 					champion.global_position = point
 
 func get_spawn_position(min_distance := 0.0) -> Vector2:
-	var used_cells = tilemap.get_used_cells(0)
-	var ran = RandomNumberGenerator.new()
-	var spawn_pos = Vector2.ZERO
-	
+	if spots.is_empty(): refresh_spots()
+	if spots.is_empty(): return Vector2.ZERO
+	var spawn_pos:=Vector2.ZERO
 	for i in range(30):
-		var num = ran.randi_range(0, len(used_cells) - 1)
-		var local_position = tilemap.map_to_local(used_cells[num])
-		spawn_pos = local_position * Vector2(6, 6)
-		if player == null or spawn_pos.distance_to(player.global_position) >= min_distance:
-			return spawn_pos
-	
-	return spawn_pos
+		spawn_pos=spots[rng.randi_range(0,spots.size()-1)]
+		if player==null or spawn_pos.distance_squared_to(player.global_position)>=min_distance*min_distance:
+			break
+	return to_local(spawn_pos)
 
 func spawn_enemy(enemy_is_boss := false):
+	revision+=1
 	var enemy_temp = enemy.instantiate()
 	enemy_temp.position = get_spawn_position(700.0 if enemy_is_boss else 350.0)
 	add_child(enemy_temp)
@@ -153,6 +190,11 @@ func _on_enemy_died(enemy_node,stamp:int):
 
 func delete_enemies():
 	generation+=1
+	revision+=1
+	part=0
+	steering_wait=0
+	units.clear()
+	heads.clear()
 	champion=null
 	spawn_timer.stop()
 	boss_enemy = null

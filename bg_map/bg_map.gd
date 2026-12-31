@@ -6,6 +6,10 @@ extends Node2D
 @onready var player = $player
 @onready var game_over = $game_over
 
+var mobile_pool
+var mobile_hits
+var graphics_button:Button
+var perf_readout:Label
 var arts:=preload("res://player/arts.gd").new()
 var is_game_over = false
 var zone: int = -1
@@ -139,6 +143,11 @@ var current_chest: Node2D = null
 var expedition:=preload("res://bg_map/expedition.gd").new()
 var rescue:=preload("res://bg_map/rescue.gd").new()
 func _ready():
+	if Main.mobile_lite:
+		mobile_pool=preload("res://bg_map/mobile_pool.gd").new()
+		add_child(mobile_pool)
+		mobile_hits=preload("res://enemy/mobile_impacts.gd").new()
+		add_child(mobile_hits)
 	now_enemies.loot_requested.connect(drop_gold)
 	add_child(rescue)
 	add_child(expedition)
@@ -174,6 +183,7 @@ func _ready():
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta):
+	if Main.mobile_lite: Main.phone.tick()
 	Main.record_play(delta/Engine.time_scale)
 	if focus_active:
 		# Godot scales frame delta. Convert back to real seconds before charging energy.
@@ -238,7 +248,8 @@ func _layout_map() -> void:
 				tilemap.set_cell(2, cell, 0, Vector2i(16,1))
 			else:
 				tilemap.set_cell(0, cell, 0, Vector2i(18,0))
-	random_tile()
+	now_enemies.refresh_spots()
+	if not Main.mobile_lite: random_tile()
 	tilemap.modulate.a=0
 	if not is_instance_valid(field):
 		field=preload("res://bg_map/field.gd").new()
@@ -256,7 +267,7 @@ func _spawn_gold(at:Vector2,count:int,epoch:int) -> void:
 	if epoch!=loot_epoch or not is_inside_tree() or is_queued_for_deletion() or is_game_over:
 		return
 	for i in range(count):
-		var coin:=GOLD_SCENE.instantiate() as CharacterBody2D
+		var coin:CharacterBody2D=mobile_pool.take(0) if Main.mobile_lite else GOLD_SCENE.instantiate()
 		coin.position=to_local(at+Vector2(randf_range(-40,40),randf_range(-40,40)))
 		coin.scale=Vector2(3,3)
 		add_child(coin)
@@ -264,13 +275,16 @@ func _spawn_gold(at:Vector2,count:int,epoch:int) -> void:
 func _reset_loot() -> void:
 	# A restart can reuse the same wave number, so invalidate pending spawns too.
 	loot_epoch+=1
+	if Main.mobile_lite: mobile_hits.clear()
 	get_tree().call_group("combat_fx","queue_free")
 	for coin in get_tree().get_nodes_in_group("drop_item"):
 		if coin.get_parent()==self:
+			# Always discard at a boundary. A queued callback must never affect a new lease.
 			remove_child(coin)
 			coin.queue_free()
 
 func start_current_round():
+	if Main.mobile_lite: Main.phone.boundary(get_window())
 	_reset_loot()
 	_layout_map()
 	if is_game_over:
@@ -413,6 +427,8 @@ func enter_route(id:int) -> void:
 	CampUI.words(dusk,"第 %d — %d 波   ·   %s"%[wave+1,wave+5,Main.PATH_NAMES[id]],Rect2(0,552,1920,56),29,Color("#b6eae2"))
 	if not Main.endless:
 		var ch:=clampi(int(wave/5),0,3)
+		var brief:String=preload("res://ui/moon_story.gd").report(ch,Main.relic("dao3")) if Main.job==5 else Main.DISPATCHES[ch]
+		CampUI.words(dusk,brief.get_slice("\n",1),Rect2(0,657,1920,62),32,CampUI.TEXT)
 		CampUI.words(dusk,("仙传 · 断剑归舟    /    "+arts.CHAPTERS[ch]) if Main.job==5 else "第一章 · 天外来客    /    "+Main.CHAPTERS[ch],Rect2(0,354,1920,66),36,CampUI.SEA)
 	for line in dusk.get_children():
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -654,11 +670,25 @@ func _build_pause_menu() -> void:
 		CampUI.style(cap,false,21,CampUI.HONEY)
 		cap.text="帧率上限   %d"%Engine.max_fps
 		cap.pressed.connect(func():
-			Engine.max_fps=30 if Engine.max_fps==60 else 60
+			Main.phone.configure(get_window(),Main.phone.mode,30 if Engine.max_fps==60 else 60)
+			refresh_phone_panel()
 			Main.ranks.set_value("settings","battery34",Engine.max_fps==30)
 			Main.save_profile()
 			cap.text="帧率上限   %d"%Engine.max_fps)
 		settings.add_child(cap)
+		graphics_button=Button.new()
+		graphics_button.name="Quality"
+		graphics_button.position=Vector2(23,157)
+		graphics_button.size=Vector2(238,51)
+		CampUI.style(graphics_button,false,20,CampUI.SEA)
+		settings.add_child(graphics_button)
+		perf_readout=CampUI.words(settings,"",Rect2(262,155,303,54),20,CampUI.HONEY,true)
+		graphics_button.pressed.connect(func():
+			Main.phone.configure(get_window(),(Main.phone.mode+1)%3,Engine.max_fps)
+			Main.ranks.set_value("settings","detail38",Main.phone.mode)
+			Main.save_profile()
+			refresh_phone_panel())
+		refresh_phone_panel()
 	for i in range(3):
 		var b:=Button.new()
 		b.position=Vector2(26+178*i,85)
@@ -689,7 +719,7 @@ func _build_pause_menu() -> void:
 	auto_switch.text="领取奖励后自动切换伙伴"
 	auto_switch.add_theme_font_size_override("font_size",23)
 	auto_switch.button_pressed=Main.auto_pet()
-	auto_switch.position=Vector2(26,179)
+	auto_switch.position=Vector2(26,210 if Main.mobile_lite else 179)
 	auto_switch.size=Vector2(526,57)
 	settings.add_child(auto_switch)
 	auto_switch.toggled.connect(func(enabled:bool):
@@ -720,11 +750,19 @@ func _add_pause_button(parent: VBoxContainer, label_text: String, callback: Call
 	button.pressed.connect(callback)
 	parent.add_child(button)
 
+func refresh_phone_panel() -> void:
+	graphics_button.text=Main.phone.caption()
+	perf_readout.text=Main.phone.reading()
+
 func _open_pause_menu() -> void:
 	arts.calm()
 	if is_game_over:
 		return
 	set_focus_time(false)
+	if Main.mobile_lite:
+		refresh_phone_panel()
+		Main.phone.reset_clock()
+		if Main.since_flush>0: Main.save_profile()
 	update_deck_label()
 	pause_previous_state = get_tree().paused
 	$scene_update.process_mode = Node.PROCESS_MODE_DISABLED
@@ -737,6 +775,7 @@ func _open_pause_menu() -> void:
 	get_tree().paused = true
 
 func _resume_from_pause() -> void:
+	if Main.mobile_lite: Main.phone.reset_clock()
 	game_ui.refresh_items()
 	pause_layer.hide()
 	$scene_update.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
@@ -777,9 +816,12 @@ const ITEMS = [
 	["剑士专属 · 月牙", "挥斩半径 +32，最多 5 件", "reach", 1, 18],
 	["枪手专属 · 雷鸣", "连射间隔缩短 6%，最多 5 件", "rapid", 1, 18],
 	["寻宝罗盘","本局宝箱出现率 +3%，最多 5 件","luck",3,16],
-	["星尘透镜","星杖爆炸半径 +12，最多 5 件","nova",12,18],
+	["星术师专属 · 星尘透镜","星杖爆炸半径 +12，最多 5 件","nova",12,18],
 	["巡雷师专属 · 引线","连锁距离 +26，最多 5 件","link",26,15],
-	["仙专属 · 磨剑石","飞剑攻击间隔缩短 5%，最多 5 件","whet",5,15]
+	["仙专属 · 磨剑石","飞剑攻击间隔缩短 5%，最多 5 件","whet",5,15],
+	["回春铃","完美闪避时恢复 2 点生命","bell",2,20],
+	["破阵钉","闪避落地半径 +45","spike",45,16],
+	["连星扣","每 5 连击回复 8% 子弹时间能量","link_chain",8,24]
 ]
 var pets_mode := false
 var direct := false
@@ -841,8 +883,37 @@ func _tab(id: int) -> void:
 
 func accessory_index(n:int) -> int:
 	if n==5: return 7
-	if n==4: return [4,5,6,8,9,10][Main.job]
+	if n==4: return Main.SPECIAL_IDS[Main.job]
+	if n>=6: return Main.BELL+n-6
 	return n
+
+func item_limit(id:int) -> int:
+	if id in [Main.BELL,Main.LINK]: return 1
+	if id==Main.SPIKE: return 2
+	return 5 if id>=4 else 0
+
+func block_purchase(n:int,goods:bool) -> String:
+	if not n in range(9): return "商品已失效"
+	if goods:
+		if n==4 and Main.pack.size()>=5: return "已扩至 5 格"
+		if n!=4 and not Main.pack.has(-1): return "背包已满"
+		if n==8 and Main.job!=Main.XIAN and not Main.active_ready(): return "击败首领后开放"
+	else:
+		var id:=accessory_index(n)
+		var cap:=item_limit(id)
+		if cap>0 and int(Main.stock.get(id,0))>=cap: return "已达持有上限"
+		if id==7:
+			var base:=Main.chest_rate(game_ui.now_round_num+1)
+			if base>=0.4: return "下波宝箱率已满"
+	return ""
+
+func recycle_item(slot:int,expected:int) -> void:
+	if not shop_panel.visible or not pause_layer.visible or not goods_mode or is_game_over: return
+	if slot<0 or slot>=Main.pack.size() or expected<0 or expected==4 or expected>=Main.GOODS.size() or Main.pack[slot]!=expected: return
+	var refund:=floori(cost(expected)*0.5)
+	Main.pack[slot]=-1
+	player.gold+=refund
+	shop_commit(Main.money("已回收 %s    +%d 金币")%[Main.good_title(expected),refund])
 
 func cost(n: int) -> int:
 	return int(Main.GOODS[n][2]) + (Main.pack.size()-3)*12 if n==4 else int(Main.GOODS[n][2])
@@ -881,7 +952,7 @@ func _select_row(id:String) -> void:
 	if deck_mode:
 		if Main.equip_card(player,n): shop_commit("已装备  "+Main.TITLES[n])
 		return
-	if n>=6: return
+	if is_game_over or block_purchase(n,goods_mode)!="": return
 	var idx:=accessory_index(n)
 	var fee:=cost(n) if goods_mode else price(idx)
 	if player.gold<fee: return
@@ -895,14 +966,14 @@ func _select_row(id:String) -> void:
 			Main.pack[empty]=n
 	else:
 		var count:=int(Main.stock.get(idx,0))
-		if idx>=4 and count>=5: return
+		if item_limit(idx)>0 and count>=item_limit(idx): return
 		Main.stock[idx]=count+1
 		if idx<4:
 			player[ITEMS[idx][2]]+=ITEMS[idx][3]
 			if idx==1: player.now_hp+=3
 		player.now_weapons.refresh_weapon_level()
 	player.gold-=fee
-	var title:String=Main.GOODS[n][0] if goods_mode else ITEMS[idx][0]
+	var title:String=Main.good_title(n) if goods_mode else ITEMS[idx][0].split(" · ")[-1]
 	shop_commit(Main.money("已购  %s    −%d 金币")%[title,fee])
 
 func _spawn_treasure_chest() -> void:

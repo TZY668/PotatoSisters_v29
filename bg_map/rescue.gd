@@ -149,7 +149,7 @@ func _process(delta:float) -> void:
 	else: help.text=""
 	if tick<until: help.text=notice
 	if not active:
-		queue_redraw()
+		if buddy>=0 or won: queue_redraw()
 		return
 	var dist:float=target.distance_to(hero.global_position)
 	var text:String=["靠近光圈，救出小家伙","靠近接应，再送到小旗","站在光圈内修复信标","依次点亮三颗星"][kind]
